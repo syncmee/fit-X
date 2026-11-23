@@ -211,6 +211,34 @@ class FoodLimitsTestCase(AppContextTestCase):
         self.assertIsNone(foods_module.resolve_food("whole wheat steam momos"))
         self.assertEqual(foods_module.resolve_food("whole milk")["name"], "Milk, whole")
 
+    def test_bare_count_uses_the_foods_own_piece_weight(self):
+        """"3 egg white" came out as 3 x the per-100 g row (156 kcal, 33 g
+        protein). A bare count now scales by the food's own piece weight."""
+        from app.foods import compute_meal_from_catalogue
+
+        egg_white = {"name": "Egg white", "serving": "100 g", "calories": 52,
+                     "protein_g": 10.9, "carbs_g": 0.7, "fats_g": 0.2,
+                     "unit_grams": {"egg white": 33, "safeda": 33}}
+        for unit in ("pieces", "count", "piece"):
+            got = compute_meal_from_catalogue(egg_white, 3, unit)
+            self.assertEqual((got["calories"], got["protein"]), (51, 11), unit)
+        # a measure key is never "one piece"
+        dal = {"name": "Dal", "serving": "100 g", "calories": 120, "protein_g": 7,
+               "carbs_g": 15, "fats_g": 3, "unit_grams": {"katori": 150}}
+        self.assertIsNone(compute_meal_from_catalogue(dal, 2, "pieces"))
+
+    def test_implausible_catalogue_rows_are_kept_out_of_the_matcher(self):
+        """Rows like Chilli paneer at 778 kcal / 100 g log 2-3x the real
+        calories with full confidence; dense foods stay."""
+        from app.foods import is_implausible_food
+
+        self.assertTrue(is_implausible_food("Chilli paneer", "100 g", 778))
+        self.assertTrue(is_implausible_food("Paneer pulao", "100 g", 582))
+        self.assertFalse(is_implausible_food("Chilli paneer", "100 g", 235))
+        self.assertFalse(is_implausible_food("Besan ladoo", "100 g", 477))
+        self.assertFalse(is_implausible_food("Almonds", "100 g", 579))
+        self.assertFalse(is_implausible_food("Large thing", "1 piece (80 g)", 600))
+
     def test_unmatched_meat_gets_protein_floor(self):
         """A model estimate that copied a snack's numbers for plain chicken
         keema (80 g, 7 g protein) is raised to the 12 g / 100 g floor."""

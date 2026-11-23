@@ -252,8 +252,40 @@ def _catalogue_keys(name: str, aliases: list[str]) -> set[str]:
     return keys
 
 
+# Catalogue rows that import oil and raw-ingredient totals as if they were a
+# cooked portion ("Chilli paneer" 778 kcal / 100 g, "Potato samosa" 577) are
+# worse than no row: the match looks confident and logs 2-3x the real
+# calories. Per-100 g rows above this are kept out of the matcher unless the
+# food is genuinely dense (nuts, sweets, fats, biscuits); the coach LLM then
+# estimates them instead.
+_IMPLAUSIBLE_KCAL_PER_100G = 450
+_DENSE_FOOD_RE = re.compile(
+    r"ladoo|laddu|burfi|barfi|cookie|biscuit|chikki|pastry|icing|cake|brownie|"
+    r"\bnuts?\b|almond|cashew|walnut|pista|peanut|hazelnut|seed|\boil\b|ghee|butter|"
+    r"cream|cheese|mayonnaise|chocolate|chips|namkeen|mixture|chivda|murukku|"
+    r"mathri|\bsev\b|bhujia|papad|khoya|halwa|granola|\bbar\b|powder|dry fruit|"
+    r"coconut|\btil\b|sesame|jaggery|sugar|honey|pickle|aachar|khajur|date|"
+    r"raisin|fig|dessicated|cutlet mix|shortbread|toffee|candy|fudge|jam|"
+    r"patisa|papdi|malai|jalebi|rasgulla|mithai",
+    re.I,
+)
+
+
+def is_implausible_food(name: str, serving: str | None, calories: float) -> bool:
+    """True for a per-100 g catalogue row whose calories cannot be a cooked,
+    ready-to-eat portion of that food."""
+    if calories <= _IMPLAUSIBLE_KCAL_PER_100G:
+        return False
+    if _serving_grams(serving) != 100.0:
+        return False
+    return not _DENSE_FOOD_RE.search(name or "")
+
+
 def _build_index() -> dict:
-    rows = db.session.scalars(select(Food).order_by(Food.id)).all()
+    rows = [
+        food for food in db.session.scalars(select(Food).order_by(Food.id)).all()
+        if not is_implausible_food(food.name, food.serving, food.calories)
+    ]
     entries: list[dict] = []
     phrases: list[tuple[str, list[str]]] = []  # (phrase, tokens) per entry key
     phrase_entry: list[int] = []
@@ -561,6 +593,8 @@ _DEFAULT_UNIT_PATTERNS: list[tuple[str, dict[str, float] | None]] = [
     (r"\bdosa\b|\bdose\b", {"dosa": 85, "piece": 85}),
     (r"\buttapam\b", {"uttapam": 110, "piece": 110}),
     (r"\bvada\b|\bwada\b", {"vada": 35, "piece": 35}),
+    (r"\bsamosa\b", {"samosa": 80, "piece": 80}),
+    (r"\bsambar\b|\bsambhar\b", {"katori": 150, "bowl": 200, "cup": 150}),
     (r"\bbiryani\b|\bbiriyani\b|\bpulao\b|\bpilaf\b|\bkhichdi\b|\bkhichri\b|\bkhitchdi\b", {"plate": 280, "bowl": 250, "katori": 150}),
     (r"\bchai\b|\btea\b", {"cup": 150, "glass": 150}),
     (r"\bcurd\b|\bdahi\b|\byogurt\b|\byoghurt\b|\blassi\b", {"katori": 150, "cup": 150, "bowl": 150}),
@@ -690,6 +724,37 @@ def unit_ceiling_for(name: str | None) -> int | None:
     return None
 
 
+# Bare count words the coach uses when the user just says "3 egg whites".
+_GENERIC_COUNT_UNITS = {
+    "piece", "pieces", "pc", "pcs", "count", "unit", "units", "item", "items",
+    "whole", "no", "nos", "number",
+}
+# Unit keys that are containers or measures, never "one of the food".
+_MEASURE_UNIT_KEYS = {
+    "katori", "bowl", "cup", "glass", "plate", "tbsp", "tsp", "spoon", "scoop",
+    "box", "pack", "packet", "bottle", "can", "handful", "slice",
+}
+
+
+def _own_piece_grams(food: dict, unit_grams: dict) -> float | None:
+    """Grams of one piece of this food, for a bare count ("3 egg whites").
+
+    Uses the unit_grams key that names the food itself ("egg white" for Egg
+    white, "roti" for Roti); a single distinct non-measure weight also counts.
+    """
+    name = " ".join(str(food.get("name") or "").lower().split())
+    for key, grams in unit_grams.items():
+        if key in _MEASURE_UNIT_KEYS or not isinstance(grams, (int, float)):
+            continue
+        if key and key in name:
+            return float(grams)
+    weights = {
+        float(g) for k, g in unit_grams.items()
+        if k not in _MEASURE_UNIT_KEYS and isinstance(g, (int, float))
+    }
+    return weights.pop() if len(weights) == 1 else None
+
+
 def compute_meal_from_catalogue(food: dict | None, quantity: float, unit: str) -> dict | None:
     """Scale a catalogue food to the portion the coach action describes.
 
@@ -728,6 +793,11 @@ def compute_meal_from_catalogue(food: dict | None, quantity: float, unit: str) -
                 multiplier = quantity * unit_grams[candidate] / serving_base
                 basis = "unit_grams"
                 break
+        if multiplier is None and unit in _GENERIC_COUNT_UNITS:
+            piece = _own_piece_grams(food, unit_grams)
+            if piece:
+                multiplier = quantity * piece / serving_base
+                basis = "unit_grams"
 
     if multiplier is None:
         if unit in _MASS_UNIT_WORDS:

@@ -964,6 +964,22 @@
         230
       ],
       "food": "Veg momos (steamed)"
+    },
+    {
+      "phrase": "1 plain dosa",
+      "range": [
+        110,
+        170
+      ],
+      "food": "Plain dosa"
+    },
+    {
+      "phrase": "1 vegetable samosa",
+      "range": [
+        150,
+        300
+      ],
+      "food": "Vegetable samosa"
     }
   ],
   "heldout": [

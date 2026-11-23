@@ -211,11 +211,11 @@
       "reason": "fried-class fat capped at 16 g"
     },
     "Chilli paneer": {
-      "calories": 778,
-      "protein": 2.1,
-      "carbs": 3.31,
-      "fats": 84.01,
-      "reason": "kcal recomputed from macros"
+      "calories": 235,
+      "protein": 12,
+      "carbs": 8,
+      "fats": 17,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
     },
     "Paneer makhana korma": {
       "calories": 776,
@@ -274,11 +274,11 @@
       "reason": "raita: fat capped at 10 g"
     },
     "Dahi vadas/Dahi bhalla": {
-      "calories": 667,
-      "protein": 2.96,
-      "carbs": 5.49,
-      "fats": 70.4,
-      "reason": "kcal recomputed from macros"
+      "calories": 145,
+      "protein": 6,
+      "carbs": 15,
+      "fats": 7,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
     },
     "Gunjia": {
       "calories": 233,
@@ -673,11 +673,11 @@
       "reason": "fried-class fat capped at 22 g"
     },
     "Plain urad dal vada (Uzunne vada/Minapa garelu/Ulundu vadai/Medu vada)": {
-      "calories": 254,
-      "protein": 4.39,
-      "carbs": 9.7,
-      "fats": 22.0,
-      "reason": "fried-class fat capped at 22 g"
+      "calories": 270,
+      "protein": 9,
+      "carbs": 25,
+      "fats": 15,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
     },
     "Masala urad dal vada": {
       "calories": 255,
@@ -860,6 +860,55 @@
       "carbs": 4,
       "fats": 3,
       "reason": "deep-fried/gravy row had implausible kcal and protein; replaced with typical cooked values (verify against IFCT/label)"
+    },
+    "Plain dosa": {
+      "calories": 160,
+      "protein": 4,
+      "carbs": 28,
+      "fats": 3.5,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
+    },
+    "Potato samosa (Aloo ka samosa)": {
+      "calories": 262,
+      "protein": 4,
+      "carbs": 28,
+      "fats": 15,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
+    },
+    "Vegetable samosa": {
+      "calories": 262,
+      "protein": 4,
+      "carbs": 28,
+      "fats": 15,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
+    },
+    "Veg manchurian": {
+      "calories": 190,
+      "protein": 3,
+      "carbs": 22,
+      "fats": 10,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
+    },
+    "Bhel puri ": {
+      "calories": 190,
+      "protein": 4,
+      "carbs": 30,
+      "fats": 6,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
+    },
+    "Masala onion pakora/pakoda (Pyaaz ke pakode)": {
+      "calories": 297,
+      "protein": 6,
+      "carbs": 30,
+      "fats": 17,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
+    },
+    "Onion tomato uttapam": {
+      "calories": 185,
+      "protein": 5,
+      "carbs": 29,
+      "fats": 5.5,
+      "reason": "catalogue row listed raw ingredients plus frying oil as if cooked; replaced with typical cooked values (verify against IFCT/label)"
     }
   },
   "drops": [],
