@@ -57,10 +57,11 @@ const description = byId('mealText');
 const results = byId('foodResults');
 const rows = byId('mealItems');
 let searchSequence = 0;
-let speech;
+const cancelMealVoice = window.bindDictation?.(byId('voiceMeal'), description, mealError);
 let previousFocus;
 
 function mealScreen(panel) {
+  cancelMealVoice?.();
   ++searchSequence;
   byId('mealError').textContent = '';
   const start = byId('mealStart');
@@ -69,24 +70,30 @@ function mealScreen(panel) {
   mealDialog.querySelector('.modal-content').scrollTop = 0;
 }
 
-function openMealModal(mealType = 'snack') {
+function openMealModal(mealType = byId('mealTypeSelect').dataset.defaultMeal || 'snack') {
   previousFocus = document.activeElement;
   byId('mealTypeSelect').value = mealType;
   mealDialog.classList.add('active');
   mealScreen(byId('mealStart'));
-  description.focus({preventScroll: true});
+  // Leave the keyboard closed on touch screens so repeats stay within reach.
+  const focusTarget = matchMedia('(pointer: coarse)').matches ? byId('mealTypeSelect') : description;
+  focusTarget.focus({preventScroll: true});
   findFood('');
 }
 
 function closeMealModal() {
-  if (mealDialog.querySelector('form[aria-busy]')) return;
+  if (!mealDialog.classList.contains('active') || mealDialog.querySelector('form[aria-busy]')) return;
   ++searchSequence;
-  speech?.abort();
+  cancelMealVoice?.();
   mealDialog.classList.remove('active');
   previousFocus?.focus({preventScroll: true});
 }
 mealDialog.addEventListener('click', e => { if (e.target === mealDialog) closeMealModal(); });
-byId('mealBack').onclick = () => mealScreen(byId('mealStart'));
+function backToMeals() {
+  mealScreen(byId('mealStart'));
+  findFood('');
+}
+byId('mealBack').onclick = backToMeals;
 byId('showManual').onclick = () => { mealScreen(manual); byId('mealNameInput').focus(); };
 
 function mealError(error) {
@@ -110,7 +117,7 @@ function reviewMeal(items) {
     }
     row.querySelector('button').onclick = () => {
       row.remove();
-      if (!rows.children.length) mealScreen(byId('mealStart'));
+      if (!rows.children.length) backToMeals();
       updateTotal();
     };
     rows.append(row);
@@ -120,31 +127,56 @@ function reviewMeal(items) {
   if (items.some(item => !item.calories)) mealError(new Error('Some foods are unknown. Enter calories before saving.'));
 }
 
-async function findFood(query) {
+async function findFood(query, yesterday = false) {
   const seq = ++searchSequence;
   const search = byId('searchFoods');
+  const slot = byId('mealTypeSelect').value;
+  const params = new URLSearchParams(yesterday ? {yesterday: slot} : {q: query});
+  byId('mealError').textContent = '';
   results.textContent = 'Looking up foods…';
-  markBusy(search, true);
-  markBusy(byId('recentMeals'), true);
   try {
-    const data = await fetchJSON(search.dataset.url + '?q=' + encodeURIComponent(query));
+    const data = await fetchJSON(search.dataset.url + '?' + params);
     if (seq !== searchSequence) return;
-    results.textContent = query ? 'Search results' : 'Recent meals';
-    if (!data.items.length) results.textContent = query ? 'No matches. Try Preview meal or enter manually.' : 'Your recent meals will appear here.';
+    if (yesterday && data.items.length) {
+      results.replaceChildren();
+      return reviewMeal(data.items);
+    }
+    results.replaceChildren();
+    if (!data.items.length) {
+      results.textContent = yesterday ? `Nothing logged for ${slot} yesterday. Choose another meal or try Recent.`
+        : query ? 'No matches. Try Preview meal or enter manually.' : 'Your recent meals will appear here.';
+    }
     for (const item of data.items) {
+      const line = document.createElement('div');
+      line.className = 'flex items-center bg-white/5 rounded-lg';
       const button = document.createElement('button');
-      button.className = 'block w-full text-left p-2 text-white bg-white/5 rounded-lg break-words';
+      button.type = 'button';
+      button.className = 'flex-1 min-w-0 text-left p-2 text-white break-words';
       button.textContent = item.name + ' · ' + item.portion + ' · ' + item.calories + ' kcal';
       button.onclick = () => reviewMeal([item]);
-      results.append(button);
+      line.append(button);
+      if (!query) {
+        const repeat = document.createElement('button');
+        repeat.type = 'button';
+        repeat.className = 'text-green font-semibold px-3';
+        repeat.textContent = 'Repeat';
+        repeat.setAttribute('aria-label', 'Repeat ' + item.name + ' for ' + slot);
+        repeat.onclick = () => {
+          reviewMeal([item]);
+          confirmMeal.requestSubmit();
+        };
+        line.append(repeat);
+      }
+      results.append(line);
     }
   } catch (error) {
     if (seq === searchSequence) results.textContent = error.message;
-  } finally {
-    markBusy(search, false);
-    markBusy(byId('recentMeals'), false);
   }
 }
+byId('yesterdayMeals').onclick = () => findFood('', true);
+byId('mealTypeSelect').onchange = () => {
+  if (!byId('mealStart').classList.contains('hidden')) findFood('');
+};
 byId('recentMeals').onclick = () => findFood('');
 byId('searchFoods').onclick = () => {
   if (!description.value.trim()) {
@@ -154,26 +186,6 @@ byId('searchFoods').onclick = () => {
   byId('mealError').textContent = '';
   findFood(description.value.trim());
 };
-
-const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (Speech) {
-  const voice = byId('voiceMeal');
-  voice.classList.remove('hidden');
-  voice.onclick = () => {
-    try {
-      speech = new Speech();
-      speech.lang = navigator.language;
-      speech.onresult = e => { description.value = e.results[0][0].transcript; };
-      speech.onerror = () => mealError(new Error('Voice unavailable. Type the meal instead.'));
-      speech.onend = () => { voice.textContent = 'Speak'; markBusy(voice, false); };
-      speech.start();
-      voice.textContent = 'Listening…';
-      markBusy(voice, true);
-    } catch {
-      mealError(new Error('Voice unavailable. Type the meal instead.'));
-    }
-  };
-}
 
 const inFlight = new Set();
 document.addEventListener('submit', event => {
@@ -188,6 +200,8 @@ document.addEventListener('submit', event => {
   inFlight.add(key);
   markBusy(form, true);
   if (food) {
+    cancelMealVoice?.();
+    ++searchSequence;
     byId('mealError').textContent = '';
     byId('mealBack').disabled = true;
     byId('mealTypeSelect').disabled = true;

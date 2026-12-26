@@ -36,7 +36,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .extensions import db, limiter
 from . import foods as foods_module
-from .meal_preview import confirmed_items, preview_items, search_items
+from .meal_preview import MAX_ITEMS, confirmed_items, preview_items, saved_item, search_items
 from .coach import ENVIRONMENT_ASK, CoachOutcome
 from .coach import providers as providers_module
 from . import cron as cron_module
@@ -805,7 +805,18 @@ def _build_dashboard_context() -> dict:
 
     phase_label = GOAL_PHASE_LABELS.get(current_user.goal or "", "Set your goal")
 
+    if next_workout and next_workout.scheduled_for < today_end:
+        today_action = "workout"
+    elif not today_meals:
+        today_action = "meal"
+    elif water_today_l < water_goal_l:
+        today_action = "water"
+    else:
+        today_action = "review"
+
     return {
+        "today_action": today_action,
+        "default_meal_type": _default_meal_type(now),
         "user": current_user,
         "user_initials": _user_initials(current_user.name),
         "user_picture": (
@@ -988,6 +999,16 @@ def coach_message():
 @limiter.limit("120 per minute", key_func=lambda: str(current_user.id)) if limiter is not None else (lambda view: view)
 def meals_search():
     query = request.args.get("q", "").strip()
+    if "yesterday" in request.args:
+        slot = request.args["yesterday"]
+        if slot not in MEAL_TYPE_ORDER or query:
+            return jsonify(ok=False, error="Choose one meal to repeat."), 400
+        start, end = day_bounds(user_now(current_user), day_offset=-1)
+        entries = _get_meal_entries_between(current_user, start, end)
+        items = [saved_item(entry) for entry in entries if entry.meal_type == slot]
+        if len(items) > MAX_ITEMS:
+            return jsonify(ok=False, error="Too many items to repeat together. Pick individual recent foods."), 400
+        return jsonify(ok=True, items=items), 200, {"Cache-Control": "private, no-store"}
     if len(query) > 100:
         return jsonify(ok=False, error="Use up to 100 characters for food search."), 400
     return jsonify(ok=True, items=search_items(current_user, query)), 200, {"Cache-Control": "private, no-store"}

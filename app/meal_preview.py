@@ -30,6 +30,16 @@ def _catalogue_item(food):
     }
 
 
+def saved_item(entry):
+    name, sep, portion = entry.name.rpartition(PORTION_SEPARATOR)
+    if not sep:
+        name, portion = entry.name, "1 serving"
+    return {
+        "name": name[:60], "portion": portion[:40],
+        **{field: getattr(entry, field) for field in NUTRIENTS},
+    }
+
+
 def search_items(user, query):
     if query:
         return [_catalogue_item(food) for food in foods.food_search(query)]
@@ -40,13 +50,7 @@ def search_items(user, query):
     )
     recent = {}
     for entry in rows:
-        name, sep, portion = entry.name.rpartition(PORTION_SEPARATOR)
-        if not sep:
-            name, portion = entry.name, "1 serving"
-        recent.setdefault(entry.name.casefold(), {
-            "name": name[:60], "portion": portion[:40],
-            **{field: getattr(entry, field) for field in NUTRIENTS},
-        })
+        recent.setdefault(entry.name.casefold(), saved_item(entry))
         if len(recent) == 8:
             break
     return list(recent.values())

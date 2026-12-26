@@ -113,6 +113,67 @@ class DashboardFlowTest(AppContextTestCase):
         _, values = _build_week_net(self.user, self.now, 2000)
         self.assertEqual(values, [None, -1450, None, None, None, None, None])
 
+    def test_yesterday_includes_repeated_items_only_for_this_user_slot_and_fit_day(self):
+        other = make_user(self.app, name="other")
+        start = self.monday - timedelta(days=1)
+        tick = timedelta(seconds=1)
+        for uid, slot, when, calories in [
+            (self.uid, "breakfast", start - tick, 10),
+            (self.uid, "breakfast", start, 110),
+            (self.uid, "breakfast", self.monday - tick, 110),
+            (self.uid, "breakfast", self.monday, 20),
+            (self.uid, "lunch", start, 30),
+            (other, "breakfast", start, 40),
+        ]:
+            db.session.add(MealEntry(user_id=uid, meal_type=slot, logged_at=when,
+                                     name="Oats · 30 g", calories=calories, protein=4))
+        db.session.commit()
+        with patch("app.dashboard.user_now", return_value=self.monday):
+            response = self.client.get("/meals/search?yesterday=breakfast")
+            self.assertTrue(response.cache_control.private)
+            self.assertTrue(response.cache_control.no_store)
+            item = dict(name="Oats", portion="30 g", calories=110, protein=4, carbs=0, fats=0)
+            self.assertEqual(response.get_json()["items"], [item, item])
+            self.assertEqual(self.client.get("/meals/search?yesterday=dinner").get_json()["items"], [])
+        self.assertEqual(MealEntry.query.count(), 6)
+
+    def test_yesterday_rejects_invalid_or_oversize_requests_without_partial_results(self):
+        for query in ("", "invalid", "snack&q=apple"):
+            response = self.client.get("/meals/search?yesterday=" + query)
+            self.assertEqual(response.status_code, 400)
+        for _ in range(13):
+            db.session.add(MealEntry(user_id=self.uid, logged_at=self.now - timedelta(days=1),
+                                     name="Apple", meal_type="snack", calories=80))
+        db.session.commit()
+        with patch("app.dashboard.user_now", return_value=self.now):
+            response = self.client.get("/meals/search?yesterday=snack")
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn("items", response.get_json())
+
+    def test_dashboard_primary_action_follows_local_day_and_logged_progress(self):
+        tomorrow = self.monday + timedelta(days=1)
+        session = ScheduledWorkout(user_id=self.uid, title="Cycle", status="scheduled",
+                                   scheduled_for=tomorrow)
+        db.session.add(session)
+        db.session.commit()
+        context, html = self.dashboard(self.monday)
+        self.assertEqual(context["today_action"], "meal")
+        self.assertEqual(html.count('id="todayAction"'), 1)
+        self.assertIn('data-action="meal"', html)
+        for control in ("voiceMeal", "voiceCoach", "yesterdayMeals", "chatLauncher"):
+            self.assertEqual(html.count(f'id="{control}"'), 1)
+        self.assertNotIn("No data in this period", html)
+        session.scheduled_for = tomorrow - timedelta(seconds=1)
+        db.session.commit()
+        self.assertEqual(self.dashboard(self.monday)[0]["today_action"], "workout")
+        session.status = "completed"
+        db.session.add(MealEntry(user_id=self.uid, logged_at=self.monday, name="Egg", calories=80))
+        db.session.commit()
+        self.assertEqual(self.dashboard(self.monday)[0]["today_action"], "water")
+        db.session.add(WaterLog(user_id=self.uid, logged_at=self.monday, amount_ml=3000))
+        db.session.commit()
+        self.assertEqual(self.dashboard(self.monday)[0]["today_action"], "review")
+
     def test_meal_preview_search_and_edited_confirm_are_separate(self):
         from app.admin import seed_starter_foods
         seed_starter_foods()

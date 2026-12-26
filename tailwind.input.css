@@ -21,3 +21,14 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Press feedback uses translate so it composes with raised navigation. */
+.fitx-app :is(button, a, [role="button"]) {
+  transition: background-color .16s, color .16s, border-color .16s, opacity .12s, translate .12s, box-shadow .16s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fitx-app :is(button, a, [role="button"]):active { translate: 0 2px; }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .fitx-app :is(input, textarea, select) { font-size: max(16px, 1rem) !important; }
+}

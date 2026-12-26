@@ -5,7 +5,7 @@
 <script>try { if (sessionStorage.getItem('fitxSeen')) document.write('<style>#appLoader{display:none!important}</style>'); } catch(e){}</script>
 <link rel="preload" as="image" href="/static/branding/logo_transparent.png">
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
 <title>fiT-X — Dashboard</title>
 <meta name="google-site-verification" content="YvyRv-trMgXgZ_1u2ymNwU7azKwdJRsldf5fVZw1heE" />
 <link rel="icon" href="/static/favicon.ico" sizes="48x48">
@@ -168,12 +168,13 @@
     #settingsModal .modal-content { max-height: 100% !important; }
     nav.fixed { padding: 0 2px env(safe-area-inset-bottom); height: calc(64px + env(safe-area-inset-bottom)); }
     main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
-    #chatLauncher { bottom: calc(76px + env(safe-area-inset-bottom)); }
+
   }
   @media (max-width: 359px) {
-    .mobile-nav-link { overflow-wrap: anywhere; flex-basis: 0 !important; }
+    #viewTitle + p { font: 12px Inter,sans-serif; }
   }
   .chart-empty { text-align: center; font-size: 14px; color: #9ca3af; padding: 1.5rem 0; }
+  {% include '_chart_styles.html' %}
   .nav-link {
     display: flex;
     align-items: center;
@@ -260,7 +261,7 @@
   .modal-overlay.active { visibility: visible; opacity: 1; pointer-events: auto; }
 
   .modal-content {
-    transform: scale(0.95);
+    transform: translateY(8px);
     transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .modal-overlay.active .modal-content { transform: scale(1); }
@@ -272,11 +273,11 @@
   @media (hover: hover) and (pointer: fine) { .chat-launcher:hover { transform: scale(1.05); } }
 
   .chat-window {
-    width: 640px;
+    width: min(840px, 94vw);
     max-width: 95vw;
     height: 640px;
-    max-height: 85vh;
-    transform: translateY(20px) scale(0.95);
+    max-height: min(85vh, calc(var(--viewport-height, 100dvh) - 48px));
+    transform: translateY(10px);
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
@@ -310,18 +311,121 @@
     }
   }
 
-  /* Mac Window Dots */
-  .win-dot {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    cursor: pointer;
-    transition: opacity 0.2s, transform 0.2s;
+  .chat-launcher {
+    width: 64px; height: 52px; padding-top: 17px; border: 2px solid #101712;
+    color: #102017; font-weight: 750; font-size: 13px;
   }
-  @media (hover: hover) and (pointer: fine) { .win-dot:hover { opacity: 1; transform: scale(1.1); } }
-  .dot-green { background-color: #4ade80; opacity: 0.8; }
-  .dot-yellow { background-color: #facc15; opacity: 0.8; }
-  .dot-red { background-color: #f87171; opacity: 0.8; }
+  .chat-launcher svg { position: absolute; top: -19px; width: 43px; height: 43px; color: #c7f993; }
+  .ask-coach, #chatWindow header { background: linear-gradient(105deg,#19352a,#151818); color: #bafa96; }
+  .ask-coach { border: 1px solid #41634c; min-height: 56px; }
+  .ask-coach:hover { border-color: var(--green); }
+  #chatWindow { background: #101212; border-color: #334038; container: coach / size; }
+  @container coach (max-height: 485px) {
+    #chatWindow .coach-shortcuts { display: none; }
+    #chatWindow #coach-environment { max-height: 72px; overflow-y: auto; }
+    #chatWindow #coach-environment > div { padding-block: 0; }
+    #coach-environment > div > .flex { padding: 0; }
+    #coach-environment > div > .text-sm { margin: 0; }
+    #chatWindow #coachForm { padding-block: 4px; }
+    #chatWindow #chatBody { padding-block: 8px; }
+  }
+  @container coach (max-height: 300px) {
+    #coach-environment { display: none; }
+    #chatWindow header { padding-block: 0; }
+  }
+  #chatWindow header button { border-radius: 50%; color: white; }
+  #chatWindow header button:hover { background: #ffffff16; }
+  #chatWindow > .grid { grid-template-rows: minmax(0,1fr); }
+  #chatWindow > .grid > div { min-width: 0; }
+  #chatBody, .settings-scroll, #foodResults { overscroll-behavior: contain; }
+  #chatBody :is(.grad-bg,.leading-relaxed) { font-size: 16px; line-height: 1.5; white-space: pre-line; }
+  #chatBody .leading-relaxed { background: #202522; color: #e9efeb; }
+  #chatBody .leading-relaxed.text-yellow { color: var(--yellow); }
+  #chatBody .grad-bg.rounded-full { font-size: 13px; }
+  #coach-actions button > div:first-child { flex-wrap: wrap; gap: .25rem; }
+  #coach-actions button > div:first-child > span:first-child { font-size: 15px; }
+  #coachForm > div { border-radius: 18px; padding: .4rem; background: #1a211d; }
+  #coachForm button[type=submit] { background: var(--grad); color: #101612; border-radius: 14px; font: 600 15px Inter,sans-serif; padding: 0 14px; }
+  #coachInput { padding-inline: .4rem; outline: none; }
+  #coachForm > div:focus-within { border-color: var(--green); }
+  .voice-control {
+    border-radius: 14px; color: #bafa96; background: #203a29; touch-action: none !important;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .voice-control svg { margin: auto; }
+  .voice-control[aria-pressed=true] { background: #a7f584; color: #071309; }
+  #voiceMeal { flex: 0 0 76px; font-size: 13px; line-height: 1.15; padding: 4px 8px; }
+  #voiceMeal svg { margin-bottom: 5px; }
+  #mealText { resize: none; height: 88px; min-width: 0; overflow-y: auto; }
+  #foodResults { max-height: min(160px, 25dvh); overflow-y: auto; }
+  #mealModal .modal-content { background: #131615; }
+  #mealModal { padding: 10px; }
+  .today-summary { padding: 18px 20px; background: linear-gradient(110deg,#203b28,#141916); border: 1px solid #334d3d; border-radius: 18px; }
+  .nav-link.active, .settings-nav.active { background: #243629; color: #bcfa90; font-weight: 650; }
+  .mobile-nav-link { flex: 1 1 0; border-radius: 18px; }
+  .mobile-nav-link.active { background: var(--grad); color: #0a160c; transform: translateY(-7px); box-shadow: 0 0 0 4px var(--bg); font-weight: 650; }
+  .settings-scroll { min-width: 0; min-height: 0; overflow-wrap: anywhere; padding-bottom: max(20px,env(safe-area-inset-bottom)); }
+  #settingsModal .modal-content { background: #111412; }
+  @media (max-width:1023px) {
+    .coach-shortcuts { display: flex; overflow-x: auto; flex: none; gap: 6px; padding: 4px 10px; }
+    .coach-shortcuts button { flex: 1 0 auto; white-space: nowrap; padding-inline: 8px; background: #1f2c22; color: #c9f1d1; border-radius: 15px; font-size: 14px; }
+  }
+  @media (max-width:767px) {
+    #chatWindow, #chatWindow.expanded {
+      right: 0; top: var(--viewport-top, 0px); width: 100%; max-width: none;
+      height: var(--viewport-height,100dvh); border-radius: 0; border: 0;
+    }
+    #chatWindow header { padding-top: max(6px,env(safe-area-inset-top)); }
+    .fitx-app main > header { padding-inline: 12px; height: 64px; }
+    #chatBody { padding: 14px; }
+    main > .relative.z-10 { padding: 16px 12px; }
+    main > header { flex-shrink: 0; }
+    #stat-grid { gap: 10px; }
+    #stat-grid > .glass { padding: 12px; }
+    #stat-grid > .glass > .flex { flex-wrap: wrap; gap: 4px; }
+    #stat-grid > .glass > .flex > span:last-child { min-width: 0; }
+    #stat-grid > .glass .font-mono { font-family: Inter,sans-serif; letter-spacing: 0; text-transform: none; }
+    #stat-grid > .glass > .relative { display: none; }
+    #stat-grid > .glass > .flex-1 > .flex { flex-wrap: wrap; }
+    #stat-grid > .glass > .flex-1 > .flex:first-child > span:last-child { display: none; }
+    #stat-grid > .glass > .flex-1 > .flex:nth-child(2) { margin-block: 6px; }
+    #stat-grid > .glass > .flex-1 > div:last-child { font-size: 13px; }
+    .today-summary { padding: 14px; }
+    #todayAction { width: 100%; min-height: 48px; }
+    nav.fixed { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); padding-inline: 0; }
+    .mobile-nav-link[data-view=workouts] { grid-column: 4; }
+    #chatLauncher {
+      width: min(15vw,60px); height: 52px; bottom: calc(8px + env(safe-area-inset-bottom));
+      left: calc(100% * 2.5 / 6); transform: translateX(-50%); border-radius: 18px; font-size: 12px;
+    }
+    #chatLauncher svg { width: 38px; height: 38px; top: -14px; }
+    #chatLauncher span { margin-top: 5px; }
+    #chatWindow.active { z-index: 55; }
+    #chatWindow:focus { outline: none; }
+  }
+  @media (max-width:359px) {
+    .mobile-nav-link { font-size: 12px; }
+  }
+  @media (max-height: 540px) {
+    #chatWindow .coach-shortcuts { display: none; }
+    #coach-environment { max-height: 56px; overflow: auto; flex-shrink: 0; }
+    #coach-environment > div { display: flex; align-items: center; gap: 10px; padding: 4px 8px; }
+    #coach-environment > div > div { margin: 0; padding: 0; }
+    #coach-environment > div > .flex { flex-wrap: nowrap; white-space: nowrap; }
+    #coachForm { padding: 6px; }
+    #chatWindow header { padding-block: 3px; }
+    #chatBody { padding: 10px; }
+    #chatWindow, #chatWindow.expanded { top: var(--viewport-top,0px); height: var(--viewport-height,100dvh); max-height: none; bottom: auto; }
+    #settingsModal .modal-content { height: 100%; }
+    #settingsModal .modal-content > div:first-of-type { overflow-y: auto; }
+  }
+  aside > nav { min-height: 0; overflow-y: auto; }
+  @media (min-width:768px) {
+    main > .relative.z-10 { padding-bottom: 100px; }
+  }
+  @media (min-width:768px) and (pointer:coarse) {
+    #chatWindow, #chatWindow.expanded { top: calc(var(--viewport-top,0px) + 6px); max-height: calc(var(--viewport-height,100dvh) - 12px); bottom: auto; }
+  }
 
   /* Custom Toggle Switch */
   .toggle {
@@ -364,7 +468,7 @@
     position: relative;
   }
   @media (hover: hover) and (pointer: fine) { .settings-nav:hover { background: rgba(255,255,255,0.05); color: #fff; } }
-  .settings-nav.active { background: rgba(255,255,255,0.05); color: #fff; }
+
   .settings-nav.active::before {
     content: '';
     position: absolute;
@@ -375,8 +479,7 @@
     border-radius: 0 2px 2px 0;
   }
 
-  /* Settings on phones: bottom sheet with the tab rail as a scrollable row,
-     tighter padding, and 16px inputs (below that iOS zooms on focus). */
+  /* All five settings destinations stay visible on phones. */
   @media (max-width: 767px) {
     #settingsModal { padding: 0; align-items: flex-end; }
     #settingsModal .modal-content {
@@ -384,11 +487,19 @@
       max-height: 94vh;
       border-radius: 1.25rem 1.25rem 0 0;
     }
-    #settingsModal .settings-scroll { padding: 1.25rem; }
+
     #settingsModal input,
     #settingsModal select { font-size: 16px; }
     #settingsModal h2 { font-size: 1.35rem; }
-    #settingsModal .settings-nav { width: auto; padding: 0.5rem 0.85rem; white-space: nowrap; }
+    #settingsModal .modal-content > div:first-of-type { padding: 12px 6px 8px; }
+    #settingsModal .settings-scroll { padding: 16px 16px max(24px,env(safe-area-inset-bottom)); }
+    #settingsModal .settings-tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
+    #settingsModal .settings-nav { text-align: center; padding: 7px 0; flex-direction: column; gap: 4px; font-size: 13px; }
+    #settingsModal .settings-nav.active { background: var(--grad); color: #0c1a11; }
+    #settingsModal .settings-nav.active::before { display: none; }
+    #settingsModal .settings-nav svg { width: 19px; height: 19px; }
+    #settingsModal .settings-content > p { margin-bottom: 16px; }
+    #settingsModal .settings-nav[data-tab=account] { font-size: 12px; }
   }
 
   /* Segmented Control in Settings */
@@ -457,6 +568,23 @@
   ::selection { background: rgba(74,222,128,0.3); color: #fff; }
 </style>
 </head>
+{% macro robot() -%}
+<svg class="coach-bot" width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+  <path d="M24 7v7" stroke="currentColor" stroke-width="3"/>
+  <circle cx="24" cy="6" r="3.5" fill="currentColor"/>
+  <rect x="1" y="22" width="46" height="11" rx="5" fill="currentColor"/>
+  <rect x="5" y="12" width="38" height="30" rx="12" fill="currentColor" stroke="#101712" stroke-width="2"/>
+  <rect x="10" y="18" width="28" height="16" rx="8" fill="#101712"/>
+  <path d="M18 24v4m12-4v4" stroke="#bffa87" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M21 37q3 2 6 0" stroke="#101712" stroke-width="2" stroke-linecap="round"/>
+</svg>
+{%- endmacro %}
+{% macro mic(id) -%}
+<button id="{{ id }}" type="button" class="hidden voice-control" aria-label="Hold to speak" title="Hold to speak">
+  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>
+  {% if id == 'voiceMeal' %}<span data-voice-label>Hold to speak</span>{% endif %}
+</button>
+{%- endmacro %}
 <body class="fitx-app bg-bg text-white antialiased h-[100dvh] flex flex-col">
 <script type="application/json" id="chart-data">{{ {"today_totals": today_totals, "week_net_labels": week_net_labels, "week_net_values": week_net_values, "week_minutes": week_activity.minutes, "week_minute_labels": week_activity.labels, "weight_values": weight_values, "weight_labels": weight_labels, "weight_dates": weight_dates, "fit_today": fit_today, "goal_weight": goal_weight, "weeks_history_labels": weeks_history_labels, "weeks_history_minutes": weeks_history_minutes} | tojson }}</script>
 <div id="appLoader" style="position:fixed;inset:0;z-index:99999;background:#0A0A0A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding-bottom:10vh">
@@ -516,7 +644,7 @@
     </div>
 
     <nav class="flex-1 p-3 space-y-1 relative">
-      <a href="#" onclick="switchView('dashboard'); return false;" data-view="dashboard" class="nav-link active relative">
+      <a href="#" onclick="switchView('dashboard'); return false;" data-view="dashboard" aria-current="page" class="nav-link active relative">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
         Dashboard
       </a>
@@ -552,7 +680,7 @@
 
     <!-- Clickable Profile Block -->
     <div class="p-3 border-t border-white/5">
-      <div role="button" tabindex="0" onclick="openSettings()" class="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition cursor-pointer relative group">
+      <button aria-label="Open Settings" onclick="openSettings()" class="w-full text-left flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 transition cursor-pointer relative group">
         <div class="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center font-mono font-bold text-sm overflow-hidden flex-shrink-0">
           {% if user_picture %}
           <img src="{{ user_picture }}" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer">
@@ -565,7 +693,7 @@
           <div class="text-xs font-mono text-gray-500">Day {{ day_count }} · {{ phase_label }}</div>
         </div>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-500 group-hover:text-white transition"><path d="M9 18l6-6-6-6"/></svg>
-      </div>
+      </button>
     </div>
   </aside>
 
@@ -605,7 +733,7 @@
           </div>
         </div>
 
-        <button onclick="openSettings()" class="md:hidden flex-shrink-0" aria-label="Open Settings" title="Settings">
+        <button onclick="openSettings()" class="md:hidden flex-shrink-0 relative" aria-label="Open Settings" title="Settings">
           <span class="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center font-mono font-bold text-sm overflow-hidden border border-white/10">
             {% if user_picture %}
             <img src="{{ user_picture }}" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer">
@@ -613,6 +741,7 @@
             {{ user_initials }}
             {% endif %}
           </span>
+          <svg class="absolute bottom-0 right-1 rounded-full bg-bg text-green p-0.5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>
         </button>
 
       </div>
@@ -632,7 +761,17 @@
       <div id="view-dashboard" class="view-container space-y-5">
 
         <!-- Key Stats -->
-        <div id="stat-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 items-start">
+        <div id="stat-grid" class="grid grid-cols-2 xl:grid-cols-4 gap-3 items-stretch">
+          <section class="today-summary col-span-full flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold tracking-tight">Today</h2>
+              <p class="text-sm text-gray-200">{{ intake_today }} / {{ calories }} kcal · {{ water_today_l }} / {{ water_goal_l }} L water</p>
+            </div>
+            <button id="todayAction" class="grad-bg text-black rounded-full font-semibold flex items-center justify-between gap-4 px-5" data-action="{{ today_action }}" onclick="takeNextStep(this.dataset.action)">
+              {{ {'workout': "View today’s workout", 'water': 'Log water', 'meal': 'Log a meal', 'review': 'Review progress'}[today_action] }}
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+            </button>
+          </section>
           <div class="glass rounded-xl p-4 flex items-center gap-4">
             <div class="relative w-14 h-14 flex-shrink-0">
               <svg viewBox="0 0 36 36" class="w-full h-full -rotate-90">
@@ -710,6 +849,10 @@
           </div>
         </div>
 
+        <button class="ask-coach w-full flex items-center gap-3 text-left px-4 py-2 rounded-2xl" onclick="toggleChat(true)" aria-controls="chatWindow">
+          {{ robot() }} <span class="text-white font-semibold">Ask fiT-X</span>
+          <svg class="ml-auto" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </button>
         <!-- Charts Row -->
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
           <div class="lg:col-span-2 glass rounded-2xl p-5">
@@ -1386,48 +1529,45 @@
 
 <!-- ===================== MOBILE BOTTOM NAV ===================== -->
 <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 glass-strong border-t border-white/5 flex items-center justify-around px-2">
-  <button onclick="switchView('dashboard')" data-view="dashboard" class="mobile-nav-link active">
+  <button onclick="switchView('dashboard')" data-view="dashboard" aria-current="page" class="mobile-nav-link active">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
     Home
   </button>
-  <button onclick="switchView('nutrition')" data-view="nutrition" class="mobile-nav-link">
+  <button onclick="switchView('nutrition')" data-view="nutrition" aria-label="Nutrition" class="mobile-nav-link">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11h18M3 11a2 2 0 0 0 2-2V6a2 2 0 0 1 4 0v3M3 11a2 2 0 0 0 2 2v3a2 2 0 0 0 4 0v-3M19 11V8a3 3 0 0 0-6 0v3"/></svg>
-    Nutrition
+    Meals
   </button>
-  <button onclick="switchView('workouts')" data-view="workouts" class="mobile-nav-link">
+  <button onclick="switchView('workouts')" data-view="workouts" aria-label="Workouts" class="mobile-nav-link">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4v16M18 4v16M2 9h4M2 15h4M18 9h4M18 15h4M6 12h12"/></svg>
-    Workouts
+    Train
   </button>
-  <button onclick="switchView('progress')" data-view="progress" class="mobile-nav-link">
+  <button onclick="switchView('progress')" data-view="progress" aria-label="Progress" class="mobile-nav-link">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
-    Progress
+    Stats
   </button>
-  <button onclick="switchView('challenges')" data-view="challenges" class="mobile-nav-link">
+  <button onclick="switchView('challenges')" data-view="challenges" aria-label="Challenges" class="mobile-nav-link">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M8.5 13L7 22l5-3 5 3-1.5-9"/></svg>
-    Challenges
+    Quests
   </button>
 </nav>
 
 <!-- ===================== FLOATING AI COACH CONSOLE ===================== -->
-<div id="chatLauncher" role="button" tabindex="0" aria-label="Open coach" onclick="toggleChat()" class="chat-launcher fixed bottom-24 right-2 md:bottom-6 md:right-6 z-50 w-14 h-14 rounded-full grad-bg flex items-center justify-center cursor-pointer shadow-2xl shadow-green/20">
-  <span class="font-mono font-bold text-black text-xl">X</span>
-  <span class="absolute top-1 right-1 w-3 h-3 bg-green rounded-full border-2 border-bg"></span>
-</div>
+<button id="chatLauncher" aria-label="Open coach" aria-controls="chatWindow" aria-expanded="false" onclick="toggleChat()" class="chat-launcher fixed bottom-24 right-3 md:bottom-6 md:right-6 z-50 rounded-full grad-bg flex flex-col items-center justify-center shadow-2xl">
+  {{ robot() }} <span>Coach</span>
+</button>
 
-<div id="chatWindow" class="chat-window fixed bottom-20 right-1.5 md:bottom-6 md:right-6 z-50 glass-strong rounded-2xl flex flex-col overflow-hidden shadow-2xl">
-
-  <div class="flex items-center justify-between px-4 py-3 border-b border-white/5 bg-black/40">
-    <span class="text-xs font-mono text-gray-500 ml-2">fiT-X coach</span>
-    <div class="flex items-center gap-2">
-      <button onclick="newChatSession()" aria-label="Clear view" class="flex items-center justify-center" title="Clear view"><span class="win-dot dot-green"></span></button>
-      <button onclick="toggleFullscreenChat()" aria-label="Toggle Fullscreen" class="flex items-center justify-center" title="Toggle Fullscreen"><span class="win-dot dot-yellow"></span></button>
-      <button onclick="toggleChat()" aria-label="Minimize" class="flex items-center justify-center" title="Minimize"><span class="win-dot dot-red"></span></button>
+<div id="chatWindow" role="dialog" aria-label="fiT-X coach" tabindex="-1" class="chat-window fixed bottom-20 right-1.5 md:bottom-6 md:right-6 z-50 glass-strong rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+  <header class="flex items-center justify-between px-3 py-2 border-b border-white/10">
+    <div class="flex gap-2 items-center font-semibold"><span class="text-green">{{ robot() }}</span> fiT-X coach</div>
+    <div class="flex items-center">
+      <button onclick="newChatSession()" aria-label="Clear view" class="flex items-center justify-center" title="Clear view"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M12 4v16"/></svg></button>
+      <button onclick="toggleFullscreenChat()" aria-label="Toggle Fullscreen" aria-pressed="false" class="hidden md:flex items-center justify-center" title="Toggle Fullscreen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+      <button onclick="toggleChat()" aria-label="Minimize" class="flex items-center justify-center" title="Close coach"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
     </div>
-  </div>
-
+  </header>
   <div class="flex-1 grid grid-cols-1 lg:grid-cols-5 overflow-hidden">
     <div class="col-span-1 lg:col-span-3 flex flex-col border-r border-white/5 min-h-0">
-      <div id="chatBody" class="flex-1 p-6 space-y-5 overflow-y-auto min-h-0">
+      <div id="chatBody" role="log" aria-label="Conversation" class="flex-1 p-6 space-y-5 overflow-y-auto min-h-0">
         {% for message in chat_messages %}
           {% if message.role == 'user' %}
         <div class="flex gap-2.5 justify-end">
@@ -1454,9 +1594,7 @@
           </div>
           <div class="flex-1">
             <div class="text-xs font-mono text-gray-500 mb-1">{{ coach_mode_label }}</div>
-            <div class="bg-white/5 rounded-lg rounded-tl-sm px-3 py-2.5 text-xs text-gray-200 leading-relaxed">
-              I can log food with calories and macros, track weight and water, and schedule or complete any workout — gym, yoga, running, combat sports. Try a quick action or just type it.
-            </div>
+            <div class="bg-white/5 rounded-lg rounded-tl-sm px-3 py-2.5 text-xs text-gray-200 leading-relaxed">What would you like to track today? Try “I had two eggs and toast” or “Plan a 30-minute run tomorrow.”</div>
           </div>
         </div>
         {% endfor %}
@@ -1464,7 +1602,7 @@
       <div id="coach-environment">
       {% if needs_training_environment %}
       <div class="px-4 pt-3 bg-black/30 border-t border-white/5">
-        <div class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-2">Where do you usually train? Plans adapt to it.</div>
+        <div class="text-sm font-medium text-gray-300 mb-2">Where do you train?</div>
         <div class="flex flex-wrap gap-2 pb-3">
           <button type="button" onclick="sendEnvironment('gym')" class="text-xs font-medium text-gray-200 border border-white/10 rounded-lg px-3 py-2 hover:border-green hover:text-green transition">Gym</button>
           <button type="button" onclick="sendEnvironment('home')" class="text-xs font-medium text-gray-200 border border-white/10 rounded-lg px-3 py-2 hover:border-green hover:text-green transition">Home</button>
@@ -1473,14 +1611,20 @@
       </div>
       {% endif %}
       </div>
+      <div class="coach-shortcuts lg:hidden">
+        {% for label in ['Weight', 'Meal', 'Workout', 'Water'] %}
+        <button class="coach-action" data-prompt="{{ 'Log 250 ml water' if loop.last else coach_examples[loop.index0] }}">{{ label }}</button>
+        {% endfor %}
+      </div>
       <form id="coachForm" action="{{ url_for('dashboard.coach_message') }}" method="POST" class="p-4 border-t border-white/5 bg-black/30">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="idempotency_key" value="{{ idempotency_key() }}">
         <div class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-4 py-3 focus-within:border-green">
-          <span class="text-gray-600 text-xs font-mono">›</span>
-          <input id="coachInput" aria-label="Ask coach" type="text" name="message" placeholder="Ask coach…" autocomplete="off" required class="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-gray-600" />
-          <button type="submit" class="text-xs font-mono font-semibold text-green border border-green/30 px-2 py-1 rounded hover:bg-green/10 transition">Send ⏎</button>
+          {{ mic('voiceCoach') }}
+          <input id="coachInput" aria-label="Ask coach" type="text" name="message" placeholder="Ask fiT-X…" autocomplete="off" required class="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-gray-600" />
+          <button type="submit" class="text-xs font-mono font-semibold text-green border border-green/30 px-2 py-1 rounded hover:bg-green/10 transition">Send</button>
         </div>
+        <p id="voiceStatus" role="status" class="text-sm text-yellow"></p>
       </form>
     </div>
 
@@ -1501,7 +1645,7 @@
           </div>
           <div class="text-xs text-gray-500 font-mono mt-0.5">today: {{ intake_today }} kcal</div>
         </button>
-        <button data-prompt="{{ coach_examples[3] }}" class="coach-action w-full text-left bg-white/5 hover:bg-white/10 border border-white/5 rounded-lg p-3 transition group">
+        <button data-prompt="Log 250 ml water" class="coach-action w-full text-left bg-white/5 hover:bg-white/10 border border-white/5 rounded-lg p-3 transition group">
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium">Log water</span>
             <span class="text-xs font-mono text-gray-600 group-hover:text-green transition">ml</span>
@@ -1537,7 +1681,7 @@
     </button>
     <h2 id="mealTitle" class="text-xl font-bold mb-4 pr-8">What did you eat?</h2>
     <label class="flex items-center justify-between gap-3 mb-4 text-sm">Meal
-      <select id="mealTypeSelect" class="input-field rounded-lg px-3 py-2">
+      <select id="mealTypeSelect" data-default-meal="{{ default_meal_type }}" class="input-field rounded-lg px-3 py-2">
         {% for value, label in meal_meta %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
       </select>
     </label>
@@ -1548,12 +1692,13 @@
         <div class="flex gap-2">
           <textarea id="mealText" aria-label="What did you eat?" name="text" rows="2" maxlength="500" required
                     placeholder="Example: 2 eggs and a banana" class="input-field w-full p-3 rounded-xl"></textarea>
-          <button type="button" id="voiceMeal" class="hidden text-green text-sm">Speak</button>
+          {{ mic('voiceMeal') }}
         </div>
         <button type="submit" class="w-full grad-bg text-black rounded-lg font-semibold text-sm">Preview meal</button>
       </form>
-      <div class="flex flex-wrap justify-between text-sm border-b border-white/10 my-3">
+      <div class="grid grid-cols-3 gap-1 text-sm border-b border-white/10 my-2">
         <button type="button" id="recentMeals" class="text-green">Recent meals</button>
+        <button type="button" id="yesterdayMeals" class="text-green">Same as yesterday</button>
         <button type="button" id="searchFoods" class="text-green" data-url="{{ url_for('dashboard.meals_search') }}">Search foods</button>
       </div>
       <div id="foodResults" aria-live="polite" class="space-y-1 text-sm text-gray-400"></div>
@@ -1625,29 +1770,29 @@
 </div>
 
 <!-- ===================== SETTINGS MODAL ===================== -->
-<div id="settingsModal" class="modal-overlay fixed inset-0 z-[60] flex items-center justify-center p-4">
+<div id="settingsModal" role="dialog" aria-modal="true" aria-label="Settings" class="modal-overlay fixed inset-0 z-[60] flex items-center justify-center p-4">
   <div class="modal-content w-full max-w-4xl h-[85vh] glass-strong rounded-2xl flex flex-col md:flex-row overflow-hidden relative">
     <button aria-label="Close settings" onclick="closeSettings()" class="absolute flex items-center justify-center top-0 right-2 text-gray-400 hover:text-white transition z-10">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
     <div class="w-full md:w-56 border-b md:border-b-0 md:border-r border-white/5 p-4 flex-shrink-0">
       <div class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-4 px-2">Settings</div>
-      <div class="flex flex-row md:flex-col gap-1 relative overflow-x-auto md:overflow-visible">
-        <button onclick="switchSettingsTab('biometrics')" class="settings-nav active flex-shrink-0" data-tab="biometrics">
+      <div class="settings-tabs flex flex-row md:flex-col gap-1 relative">
+        <button onclick="switchSettingsTab('biometrics')" aria-current="true" class="settings-nav active flex-shrink-0" data-tab="biometrics">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-          Biometrics
+          <span class="md:hidden">Body</span><span class="hidden md:inline">Biometrics</span>
         </button>
         <button onclick="switchSettingsTab('goals')" class="settings-nav" data-tab="goals">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-          Goals & Nutrition
+          <span class="md:hidden">Goals</span><span class="hidden md:inline">Goals & Nutrition</span>
         </button>
         <button onclick="switchSettingsTab('coach')" class="settings-nav" data-tab="coach">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>
-          AI Coach
+          Coach
         </button>
         <button onclick="switchSettingsTab('integrations')" class="settings-nav" data-tab="integrations">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-          Integrations
+          <span class="md:hidden">Apps</span><span class="hidden md:inline">Integrations</span>
         </button>
         <button onclick="switchSettingsTab('account')" class="settings-nav" data-tab="account">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -1894,14 +2039,30 @@
   </div>
 </div>
 
+<script src="/static/dictation.js?v={{ STATIC_V }}"></script>
 <script>
+  const voiceCoach = document.getElementById('voiceCoach');
+  const voiceStatus = document.getElementById('voiceStatus');
+  const cancelVoice = window.bindDictation?.(voiceCoach, document.getElementById('coachInput'), error => voiceStatus.textContent = error.message) || (() => {});
+  voiceCoach.addEventListener('pointerdown', () => voiceStatus.textContent = '');
+  let coachOpener;
+  function takeNextStep(action) {
+    if (action === 'meal') return openMealModal();
+    if (action === 'water') {
+      switchView('nutrition');
+      document.getElementById('water-card').scrollIntoView({block:'center'});
+      return;
+    }
+    switchView(action === 'workout' ? 'workouts' : 'progress');
+  }
+
   // ============= View Controller =============
   function switchView(viewName) {
     document.querySelectorAll('.view-container').forEach(el => el.classList.add('hidden'));
-    document.querySelectorAll('.nav-link[data-view], .mobile-nav-link[data-view]').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-link[data-view], .mobile-nav-link[data-view]').forEach(el => { el.classList.remove('active'); el.removeAttribute('aria-current'); });
 
     document.getElementById(`view-${viewName}`).classList.remove('hidden');
-    document.querySelectorAll(`[data-view="${viewName}"]`).forEach(el => el.classList.add('active'));
+    document.querySelectorAll(`[data-view="${viewName}"]`).forEach(el => { el.classList.add('active'); el.setAttribute('aria-current','page'); });
 
     const titles = {
       dashboard: 'Dashboard',
@@ -1933,7 +2094,7 @@
   window.addEventListener('hashchange', openDeepLink);
 
   // ============= Chatbot Logic =============
-  function toggleChat() {
+  function toggleChat(focusInput = false) {
     const launcher = document.getElementById('chatLauncher');
     const chatWindow = document.getElementById('chatWindow');
     const isWindowActive = chatWindow.classList.contains('active');
@@ -1941,11 +2102,19 @@
     if (isWindowActive) {
       chatWindow.classList.remove('active');
       chatWindow.classList.remove('expanded');
-      setTimeout(() => { launcher.style.display = 'flex'; }, 200);
+      cancelVoice();
+      voiceStatus.textContent = '';
+      launcher.style.display = 'flex';
+      launcher.setAttribute('aria-expanded', 'false');
+      chatWindow.querySelector('[aria-label="Toggle Fullscreen"]').setAttribute('aria-pressed', 'false');
+      (coachOpener?.isConnected && coachOpener !== document.body ? coachOpener : launcher).focus({preventScroll:true});
     } else {
+      coachOpener = document.activeElement;
+      launcher.setAttribute('aria-expanded', 'true');
       launcher.style.display = 'none';
       chatWindow.classList.add('active');
-      setTimeout(scrollChatToBottom, 250);
+      (focusInput || matchMedia('(pointer:fine)').matches ? document.getElementById('coachInput') : chatWindow).focus({preventScroll:true});
+      requestAnimationFrame(scrollChatToBottom);
     }
   }
 
@@ -2190,7 +2359,8 @@
 
   function toggleFullscreenChat() {
     const chatWindow = document.getElementById('chatWindow');
-    chatWindow.classList.toggle('expanded');
+    const expanded = chatWindow.classList.toggle('expanded');
+    chatWindow.querySelector('[aria-label="Toggle Fullscreen"]').setAttribute('aria-pressed', String(expanded));
     setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 300);
   }
 
@@ -2216,6 +2386,7 @@
     const btn = event.target.closest('.coach-action');
     if (!btn) return;
     const input = document.getElementById('coachInput');
+    cancelVoice();
     input.value = btn.dataset.prompt;
     input.focus();
   });
@@ -2335,6 +2506,8 @@
         : 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
       payload.set('idempotency_key', freshKey);
 
+      cancelVoice();
+      voiceCoach.disabled = true;
       coachForm.dataset.busy = '1';
       input.disabled = true;
       sendBtn.disabled = true;
@@ -2398,6 +2571,7 @@
           input.value = message;
         })
         .finally(() => {
+          voiceCoach.disabled = false;
           coachForm.dataset.busy = '';
           input.disabled = false;
           sendBtn.disabled = false;
@@ -2408,230 +2582,54 @@
   })();
 
   // ============= Settings Modal Logic =============
+  let settingsOpener;
   function openSettings() {
+    settingsOpener = document.activeElement;
     document.getElementById('settingsModal').classList.add('active');
+    document.querySelector('.settings-nav.active').focus({preventScroll:true});
   }
   function closeSettings() {
-    document.getElementById('settingsModal').classList.remove('active');
+    if (document.getElementById('settingsModal').classList.contains('active')) {
+      document.getElementById('settingsModal').classList.remove('active');
+      settingsOpener?.focus({preventScroll:true});
+    }
   }
   document.getElementById('settingsModal').addEventListener('click', function(e) {
     if (e.target === this) closeSettings();
   });
   function switchSettingsTab(tabName) {
     document.querySelectorAll('.settings-content').forEach(el => el.classList.add('hidden'));
-    document.querySelectorAll('.settings-nav').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.settings-nav').forEach(el => el.removeAttribute('aria-current'));
+    document.querySelector('.settings-nav.active').classList.remove('active');
+    document.querySelector('.settings-scroll').scrollTop = 0;
     document.getElementById('tab-' + tabName).classList.remove('hidden');
-    document.querySelector(`.settings-nav[data-tab="${tabName}"]`).classList.add('active');
+    const next = document.querySelector(`.settings-nav[data-tab="${tabName}"]`);
+    next.classList.add('active');
+    next.setAttribute('aria-current', 'true');
   }
   window.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    const chatWindow = document.getElementById('chatWindow');
-    if (chatWindow.classList.contains('active')) { toggleChat(); return; }
-    closeSettings();
-    closeMealModal();
+    const dialog = document.querySelector('#mealModal.active') || document.querySelector('#settingsModal.active') || document.querySelector('#chatWindow.active');
+    if (!dialog) return;
+    if (event.key === 'Escape') {
+      if (dialog.id === 'chatWindow') toggleChat();
+      else if (dialog.id === 'mealModal') closeMealModal();
+      else closeSettings();
+    }
+    if (event.key !== 'Tab') return;
+    const fields = Array.from(dialog.querySelectorAll('button, a[href], input, textarea, select, [tabindex="0"]'))
+      .filter(el => !el.disabled && !el.closest('[inert]') && el.getClientRects().length);
+    const first = fields[0], last = fields[fields.length - 1];
+    if (!fields.includes(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
   });
 
   window.addEventListener('load', () => {
     scrollChatToBottom();
   });
 
-  // ============= ApexCharts Logic =============
-  let chartData = JSON.parse(document.getElementById('chart-data').textContent);
-  let selectedRange = '14d';
-  const RANGE_SIZES = { '7d': 7, '14d': 14, '1m': 30 };
-  window.fitxCharts = {};
-  const chartLabels = labels => window.innerWidth < 640 ? labels.map(l => String(l).split(' ')[0]) : labels;
-
-  function updateChart(key, id, options, hasData, action, handler) {
-    const container = document.getElementById(id);
-    const existing = window.fitxCharts[key];
-    if (!hasData || !window.ApexCharts) {
-      if (existing) existing.destroy();
-      delete window.fitxCharts[key];
-      container.classList.add('chart-empty');
-      const label = document.createElement('p');
-      label.textContent = hasData ? 'Chart unavailable' : 'No data in this period';
-      const button = document.createElement('button');
-      button.className = 'text-green font-semibold';
-      button.textContent = hasData ? 'Retry chart' : action;
-      button.onclick = hasData ? retryCharts : handler;
-      container.replaceChildren(label, button);
-      return;
-    }
-    options.chart.animations = {enabled: false};
-    if (existing) {
-      existing.updateOptions(options, true, false);
-    } else {
-      container.classList.remove('chart-empty');
-      container.replaceChildren();
-      const chart = new ApexCharts(container, options);
-      window.fitxCharts[key] = chart;
-      chart.render();
-    }
-  }
-
-  function retryCharts() {
-    if (document.getElementById('chart-retry')) return;
-    const script = document.createElement('script');
-    script.id = 'chart-retry';
-    script.src = document.querySelector('script[src*="apexcharts"]').src;
-    script.onload = initCharts;
-    script.onerror = () => { script.remove(); showToast('Charts unavailable. Check your connection.', true); };
-    document.head.appendChild(script);
-  }
-
-  function promptCoach(prompt) {
-    if (!document.getElementById('chatWindow').classList.contains('active')) toggleChat();
-    const input = document.getElementById('coachInput');
-    if (!input.value) input.value = prompt;
-    input.focus();
-  }
-
-  function setWeightRange(range) {
-    selectedRange = range;
-    document.querySelectorAll('.weight-range-btn').forEach(button => {
-      const active = button.dataset.range === range;
-      button.setAttribute('aria-pressed', String(active));
-      button.classList.toggle('grad-bg', active);
-      button.classList.toggle('text-black', active);
-      button.classList.toggle('text-gray-400', !active);
-    });
-    // Fit-days arrive as ISO dates. UTC arithmetic avoids DST and device timezone shifts.
-    const days = RANGE_SIZES[range];
-    const today = Date.parse(chartData.fit_today);
-    const values = [], labels = [];
-    chartData.weight_dates.forEach((date, index) => {
-      const age = (today - Date.parse(date)) / 86400000;
-      if (age < 0 || (days && age >= days)) return;
-      values.push(chartData.weight_values[index]);
-      labels.push(chartData.weight_labels[index]);
-    });
-    updateChart('weight', 'chart-weight', values.length && buildWeightOptions(values, labels),
-      values.length, 'Log weight', () => promptCoach('My weight is '));
-  }
-
-  function buildWeightOptions(values, labels) {
-    const GOAL_WEIGHT = chartData.goal_weight;
-    const points = GOAL_WEIGHT != null ? values.concat([GOAL_WEIGHT]) : values;
-    const pad = Math.max((Math.max(...points) - Math.min(...points)) * 0.15, 0.4);
-    return {
-      chart: { type: 'area', height: 256, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-      series: [{ name: 'Weight', data: values }],
-      markers: {size: values.length === 1 ? 5 : 0},
-      colors: ['#4ade80'],
-      stroke: { curve: 'smooth', width: 3 },
-      fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0, stops: [0, 100] } },
-      dataLabels: { enabled: false },
-      grid: { borderColor: 'rgba(255,255,255,0.05)', strokeDashArray: 4, padding: { left: 10, right: 10 } },
-      xaxis: { categories: chartLabels(labels), labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, hideOverlappingLabels: true }, axisBorder: { show: false }, axisTicks: { show: false } },
-      yaxis: { min: Math.min(...points) - pad, max: Math.max(...points) + pad, labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val.toFixed(1) + 'kg' } },
-      tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' }, x: { show: false } },
-      annotations: GOAL_WEIGHT != null ? { yaxis: [{ y: GOAL_WEIGHT, borderColor: '#fef08a', strokeDashArray: 4, label: { text: 'Goal ' + GOAL_WEIGHT.toFixed(1), style: { color: '#0A0A0A', background: '#fef08a', fontFamily: 'JetBrains Mono', fontSize: '12px', fontWeight: 600 } } }] } : undefined
-    };
-  }
-
-  function initCharts() {
-  setWeightRange(selectedRange);
-  const { week_minutes: weekMinutes, week_minute_labels: weekMinuteLabels,
-    today_totals: TODAY_TOTALS, week_net_labels: weekNetLabels, week_net_values: weekNetValues,
-    weight_values: WEIGHT_VALUES, weight_labels: WEIGHT_LABELS, goal_weight: GOAL_WEIGHT,
-    weeks_history_labels: weeksHistoryLabels, weeks_history_minutes: weeksHistoryMinutes } = chartData;
-  const activityPrompt = () => promptCoach('Schedule a workout ');
-  const volOpts = {
-    chart: { type: 'bar', height: 224, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', sparkline: { enabled: false } },
-    series: [{ name: 'Minutes', data: weekMinutes }],
-    colors: ['#4ade80'],
-    plotOptions: { bar: { columnWidth: '45%', borderRadius: 6 } },
-    dataLabels: { enabled: false },
-    grid: { show: false, padding: { left: -10, right: 0, top: -20, bottom: -10 } },
-    xaxis: { categories: weekMinuteLabels, labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
-    yaxis: { show: false },
-    tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' }, x: { show: false }, marker: { show: false } }
-  };
-  updateChart('volume', 'chart-volume', volOpts, weekMinutes.some(Boolean), 'Plan a workout', activityPrompt);
-
-  // 3. Nutrition Macro Donut — today's real totals
-  const macroOpts = {
-    chart: { type: 'donut', height: 256, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-    series: [TODAY_TOTALS.protein, TODAY_TOTALS.carbs, TODAY_TOTALS.fats],
-    labels: ['Protein', 'Carbs', 'Fats'],
-    colors: ['#fef08a', '#4ade80', 'rgba(255,255,255,0.4)'],
-    stroke: { width: 0 },
-    plotOptions: {
-      pie: {
-        donut: {
-          size: '75%',
-          background: 'transparent',
-          labels: {
-            show: true,
-            total: { show: true, label: 'Total kcal', fontSize: '12px', fontFamily: 'JetBrains Mono', color: '#6B7280', formatter: () => TODAY_TOTALS.calories.toLocaleString() }
-          }
-        }
-      }
-    },
-    legend: { position: 'bottom', labels: { colors: '#9CA3AF', fontFamily: 'JetBrains Mono', fontSize: '12px' }, markers: { width: 8, height: 8 } },
-    dataLabels: { enabled: false },
-    tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' }, y: { formatter: (val) => val + 'g' } }
-  };
-  updateChart('macros', 'chart-nutrition-macros', macroOpts, macroOpts.series.some(Boolean), 'Log food', () => openMealModal());
-
-  // 4. Weekly Calorie Net — real intake minus target
-  const calorieNetOpts = {
-    chart: { type: 'bar', height: 256, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-    series: [{ name: 'Net Calories', data: weekNetValues }],
-    colors: ['#4ade80'],
-    plotOptions: { bar: { colors: { ranges: [{ from: -10000, to: 0, color: '#4ade80' }, { from: 1, to: 10000, color: '#fef08a' }] }, columnWidth: '45%', borderRadius: 6 } },
-    dataLabels: { enabled: false },
-    grid: { borderColor: 'rgba(255,255,255,0.05)', strokeDashArray: 4, padding: { left: 10, right: 10 } },
-    xaxis: { categories: weekNetLabels, labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
-    yaxis: { labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val + ' kcal' } },
-    tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' }, x: { show: false } }
-  };
-  updateChart('calorieNet', 'chart-calorie-net', calorieNetOpts, weekNetValues.some(value => value != null), 'Log food', () => openMealModal());
-
-  // 5. Progress Weight Chart — all real check-ins
-  const goalSeries = GOAL_WEIGHT != null ? WEIGHT_VALUES.map(() => GOAL_WEIGHT) : [];
-  const extWeightOpts = {
-    markers: {size: WEIGHT_VALUES.length === 1 ? 5 : 0},
-    chart: { type: 'area', height: 288, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-    series: [
-      { name: 'Weight', data: WEIGHT_VALUES },
-      ...(goalSeries.length ? [{ name: 'Goal', data: goalSeries }] : [])
-    ],
-    colors: ['#4ade80', 'rgba(254,240,138,0.5)'],
-    stroke: { curve: 'smooth', width: [3, 2], dashArray: [0, 4] },
-    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0, stops: [0, 100] } },
-    dataLabels: { enabled: false },
-    grid: { borderColor: 'rgba(255,255,255,0.05)', strokeDashArray: 4, padding: { left: 10, right: 10 } },
-    xaxis: { categories: chartLabels(WEIGHT_LABELS), labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, hideOverlappingLabels: true }, axisBorder: { show: false }, axisTicks: { show: false } },
-    yaxis: { labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val.toFixed(1) + 'kg' } },
-    tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' } },
-    legend: { show: false }
-  };
-  updateChart('extendedWeight', 'chart-extended-weight', extWeightOpts, WEIGHT_VALUES.length, 'Log weight', () => promptCoach('My weight is '));
-
-  // 6. Weekly Active Minutes — completed sessions, last 8 weeks
-  const weeklyMinutesOpts = {
-    chart: { type: 'bar', height: 288, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-    series: [{ name: 'Minutes', data: weeksHistoryMinutes }],
-    colors: ['#4ade80'],
-    plotOptions: { bar: { columnWidth: '45%', borderRadius: 6 } },
-    dataLabels: { enabled: false },
-    grid: { borderColor: 'rgba(255,255,255,0.05)', strokeDashArray: 4, padding: { left: 10, right: 10 } },
-    xaxis: { categories: weeksHistoryLabels, labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
-    yaxis: { labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val + 'm' } },
-    tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' } }
-  };
-  updateChart('weeklyMinutes', 'chart-weekly-minutes', weeklyMinutesOpts, weeksHistoryMinutes.some(Boolean), 'Plan a workout', activityPrompt);
-  }
-  // ApexCharts loads with defer; draw after first paint so the HTML is
-  // on screen before the chart library blocks the main thread.
-  if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', function () { requestAnimationFrame(initCharts); });
-  } else {
-    requestAnimationFrame(initCharts);
-  }
-
+  {% include '_dashboard_charts.html' %}
 </script>
 
 <!-- ============= Add to Home Screen (mobile) ============= -->
