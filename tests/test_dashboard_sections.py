@@ -11,7 +11,7 @@ from pathlib import Path
 from tests.base import AppContextTestCase, login, make_user
 
 REFRESH_LIST_RE = re.compile(r"const REFRESH_SECTION_IDS = \[(.*?)\]", re.S)
-ID_RE = re.compile(r"'([a-z0-9-]+)'")
+ID_RE = re.compile(r"'([a-zA-Z0-9-]+)'")
 NEVER_SWAP = {"chatBody", "coachForm"}
 
 
@@ -41,10 +41,13 @@ class DashboardSectionIdsTestCase(AppContextTestCase):
                 f"refreshDashboardData swaps #{section_id} but the dashboard "
                 "does not render it — every swap target needs a stable id")
 
-        # Drift guard: the swap list is deliberately 9 sections today. If this
-        # trips, a section was added or removed — verify the new section has
-        # no load-time JS (charts/listeners) before updating the count.
-        self.assertEqual(len(js_ids), 9)
+        # Keep the live chat out of swaps, but include all coach-dependent data.
+        self.assertCountEqual(js_ids, [
+            "stat-grid", "today-plan-card", "meals-grid", "macro-targets-card", "water-card",
+            "view-workouts", "view-challenges", "adherence-card", "progress-weight-header",
+            "dashboard-weight-header", "activity-header", "calorie-header", "coach-actions",
+            "coach-environment",
+        ])
 
     def test_chart_data_is_present_and_valid_json(self):
         html = self.client.get("/dashboard").get_data(as_text=True)
@@ -57,7 +60,11 @@ class DashboardSectionIdsTestCase(AppContextTestCase):
         )
         self.assertIsNotNone(match, "chart-data JSON block missing")
         chart_data = json.loads(match.group(1))
-        self.assertIn("today_totals", chart_data)
+        for field in ("today_totals", "weight_values", "weight_dates", "fit_today",
+                      "goal_weight", "weeks_history_labels", "weeks_history_minutes"):
+            self.assertIn(field, chart_data)
+        self.assertEqual(len(chart_data["weight_values"]), len(chart_data["weight_dates"]))
+        self.assertEqual(len(chart_data["weeks_history_minutes"]), 8)
 
 
 if __name__ == "__main__":

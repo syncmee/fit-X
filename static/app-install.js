@@ -50,10 +50,13 @@
 
   function openPopup() {
     var popup = document.getElementById("installPopup");
-    if (!popup) return;
+    if (!popup || document.querySelector('.modal-overlay.active, #chatWindow.active, #notifPanel:not(.hidden)')) return;
     var iosSteps = document.getElementById("installStepsIos");
     var genericSteps = document.getElementById("installStepsGeneric");
     var androidBtn = document.getElementById("installPopupAndroidBtn");
+    [iosSteps, genericSteps, androidBtn].forEach(function (el) {
+      if (el) el.classList.add('hidden');
+    });
     if (isIOS) {
       if (iosSteps) iosSteps.classList.remove("hidden");
     } else if (chromeCanInstall()) {
@@ -94,9 +97,22 @@
     showButton();
     // Auto-open only when the user hasn't recently dismissed it; the button
     // still opens it on demand at any time.
-    if (popup && !recentlyDismissed()) setTimeout(openPopup, 1200);
+    if (popup) {
+      var observer = new MutationObserver(function () {
+        if (document.querySelector('.modal-overlay.active, #chatWindow.active, #notifPanel:not(.hidden)')) closePopup();
+      });
+      document.querySelectorAll('.modal-overlay, #chatWindow, #notifPanel').forEach(function (el) {
+        observer.observe(el, { attributes: true, attributeFilter: ['class'] });
+      });
+      setTimeout(function () {
+        if (!recentlyDismissed() && !document.hidden && btn && !btn.classList.contains('hidden')) openPopup();
+      }, 30000);
+    }
 
-    if (btn) btn.addEventListener("click", openPopup);
+    if (btn) btn.addEventListener("click", function () {
+      openPopup();
+      if (popup && !popup.classList.contains('hidden')) popup.closest('main').scrollTop = 0;
+    });
     var closeX = document.getElementById("installPopupClose");
     if (closeX) closeX.addEventListener("click", function () { markDismissed(); closePopup(); });
     var dismiss = document.getElementById("installPopupDismiss");

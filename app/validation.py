@@ -39,7 +39,7 @@ def _parse_float(value: str | None, field_name: str, minimum: float, maximum: fl
     except (TypeError, ValueError):
         raise ValueError(f"{field_name} must be a number.")
 
-    if parsed_value < minimum or parsed_value > maximum:
+    if not minimum <= parsed_value <= maximum:
         raise ValueError(f"{field_name} must be between {minimum} and {maximum}.")
 
     return round(parsed_value, 1)
@@ -239,7 +239,11 @@ def validate_profile_form(form) -> tuple[dict, list[str]]:
             "carbs": _macro("macro_carbs"),
             "fats": _macro("macro_fats"),
         }
-    else:
+        if any(value is None for value in data["macro_overrides"].values()):
+            errors.append("Set all three macros (protein, carbs, fats) to save the override.")
+    elif form.get("macro_overrides_enabled") == "false":
         data["macro_overrides"] = None
+    elif "macro_overrides_enabled" in form:
+        errors.append("Macro override setting must be true or false.")
 
     return data, errors

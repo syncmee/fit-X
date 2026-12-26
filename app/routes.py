@@ -119,7 +119,7 @@ def login():
                         func.lower(User.email) == cleaned_data["email"],
                         func.lower(User.name) == cleaned_data["name"].lower(),
                     )
-                )
+                ).limit(1)
             ).scalar_one_or_none()
 
             if existing_user is not None:

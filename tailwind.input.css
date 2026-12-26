@@ -1,3 +1,23 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Product screens share touch, type and motion defaults. */
+.fitx-app :is(button, a, [role="button"], input:not([type="hidden"]), textarea, select) {
+  min-height: 44px;
+  min-width: 44px;
+}
+.fitx-app :is(button, a, [role="button"]) { touch-action: manipulation; }
+.fitx-app :is(button, a, [role="button"]):active { opacity: .72; }
+.fitx-app :is(button:disabled, [aria-busy="true"]) { cursor: wait; opacity: .65; }
+.fitx-app :is(input, textarea, select) { font-size: 16px; }
+.fitx-app :focus-visible { outline: 2px solid #4ade80; outline-offset: 2px; }
+.fitx-app .text-gray-600, .fitx-app .text-gray-500 { color: #9ca3af; }
+.fitx-app input::placeholder, .fitx-app textarea::placeholder { color: #88909c; }
+@media (prefers-reduced-motion: reduce) {
+  .fitx-app *, .fitx-app *::before, .fitx-app *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

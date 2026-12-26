@@ -7,6 +7,7 @@ module.exports = {
     "./app/**/*.py",
     "./static/*.js",
   ],
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

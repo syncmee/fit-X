@@ -1,0 +1,250 @@
+"""Regression coverage for local dashboard windows and confirm-before-write meals."""
+import json
+from datetime import datetime, timedelta
+from unittest.mock import patch
+
+from flask import template_rendered
+
+from app.extensions import db
+from app.models import CoachMessage, MealEntry, ScheduledWorkout, User, WaterLog, WeightLog
+from app.security import generate_idempotency_key
+from tests.base import AppContextTestCase, make_user
+
+
+class DashboardFlowTest(AppContextTestCase):
+    monday = datetime(2026, 12, 21, 4, 30)
+    now = monday + timedelta(days=3, hours=4)
+
+    def setUp(self):
+        super().setUp()
+        self.app.config.update(GEMINI_API_KEY="", GROQ_API_KEY="")
+        self.uid = make_user(self.app, weight=76, macro_protein_override=120,
+                             macro_carbs_override=240, macro_fats_override=70)
+        self.user = db.session.get(User, self.uid)
+        self.client = self.app.test_client()
+        with self.client.session_transaction() as session:
+            session["_user_id"] = str(self.uid)
+            session["_csrf_token"] = "test-token"
+
+    def submit(self, path, **data):
+        return self.client.post(path, data=data, headers={
+            "X-CSRFToken": "test-token", "X-Requested-With": "fetch",
+        })
+
+    def dashboard(self, now=None):
+        rendered = {}
+
+        def capture(sender, template, context, **kwargs):
+            rendered.update(context)
+
+        with template_rendered.connected_to(capture, self.app), patch(
+            "app.dashboard.user_now", return_value=now or self.now
+        ):
+            response = self.client.get("/dashboard")
+        self.assertEqual(response.status_code, 200)
+        return rendered, response.get_data(as_text=True)
+
+    def test_only_explicit_false_clears_macros(self):
+        def macros():
+            db.session.refresh(self.user)
+            return (self.user.macro_protein_override, self.user.macro_carbs_override,
+                    self.user.macro_fats_override)
+
+        self.assertEqual(self.submit("/settings/profile", height="174").status_code, 200)
+        self.assertEqual(macros(), (120, 240, 70))
+        self.assertEqual(self.user.height, 174)
+        self.submit("/settings/profile", macro_overrides_enabled="invalid")
+        self.assertEqual(macros(), (120, 240, 70))
+        self.assertEqual(self.submit("/settings/profile", macro_overrides_enabled="false").status_code, 200)
+        self.assertEqual(macros(), (None, None, None))
+
+    def test_one_completed_out_of_one_and_empty_week(self):
+        context, _ = self.dashboard()
+        self.assertEqual(context["weekly_workout_count"], 0)
+        db.session.add(ScheduledWorkout(user_id=self.uid, title="Run", status="completed",
+                                        scheduled_for=self.monday))
+        db.session.commit()
+        context, html = self.dashboard()
+        self.assertEqual(context["week_activity"]["done_count"], 1)
+        self.assertEqual(context["weekly_workout_count"], 1)
+        self.assertRegex(html, r"1\s*/\s*1 done")
+
+    def test_week_uses_half_open_monday_window(self):
+        for when, status in [(self.monday - timedelta(minutes=1), "completed"),
+                             (self.monday, "scheduled"),
+                             (self.monday + timedelta(days=7, minutes=-1), "completed"),
+                             (self.monday + timedelta(days=7), "completed")]:
+            db.session.add(ScheduledWorkout(user_id=self.uid, title="Run", status=status,
+                                            scheduled_for=when))
+        db.session.commit()
+        context, _ = self.dashboard()
+        self.assertEqual(context["weekly_workout_count"], 2)
+        self.assertEqual(context["week_activity"]["done_count"], 1)
+        self.assertEqual(context["week_activity"]["minutes"][-1], 60)
+
+        strip = context["week_strip"]
+        self.assertEqual([day["date_label"] for day in strip], [str(d) for d in range(21, 28)])
+        self.assertEqual(strip[0]["state"], "planned")
+        self.assertEqual(strip[-1]["state"], "done")
+        self.assertEqual(strip[-1]["title"], "Run")
+        self.assertTrue(all(day["extra_count"] >= 0 for day in strip))
+
+    def test_daily_means_and_sparse_average_at_rollover(self):
+        today = self.now.replace(hour=4, minute=30)
+        for when, weight in [(today - timedelta(days=6, minutes=1), 99),
+                             (today - timedelta(days=6), 70),
+                             (today, 80), (today + timedelta(hours=1), 84)]:
+            db.session.add(WeightLog(user_id=self.uid, date=when, weight=weight))
+        db.session.commit()
+        context, _ = self.dashboard()
+        self.assertEqual(context["trend_avg"], 76)
+        self.assertEqual(context["weight_values"], [99, 70, 82])
+        self.assertEqual(context["weight_dates"], ["2026-12-17", "2026-12-18", "2026-12-24"])
+        self.assertEqual(context["fit_today"], "2026-12-24")
+        context, _ = self.dashboard(today + timedelta(days=7))
+        self.assertIsNone(context["trend_avg"])
+
+    def test_net_skips_empty_days_and_follows_rollover(self):
+        self.user.created_at = self.monday + timedelta(days=1)
+        db.session.add(MealEntry(user_id=self.uid, name="Dinner", calories=550,
+                                 logged_at=self.monday + timedelta(days=2, minutes=-1)))
+        db.session.commit()
+        from app.dashboard import _build_week_net
+        _, values = _build_week_net(self.user, self.now, 2000)
+        self.assertEqual(values, [None, -1450, None, None, None, None, None])
+
+    def test_meal_preview_search_and_edited_confirm_are_separate(self):
+        from app.admin import seed_starter_foods
+        seed_starter_foods()
+        preview = self.submit("/meals/preview", text="2 eggs")
+        self.assertEqual(preview.status_code, 200)
+        items = preview.get_json()["items"]
+        self.assertTrue(items[0]["portion"])
+        self.assertGreater(items[0]["calories"], 0)
+        self.assertTrue(self.client.get("/meals/search?q=eg").get_json()["items"])
+        self.assertEqual(MealEntry.query.count(), 0)
+        self.assertEqual(CoachMessage.query.count(), 0)
+        items[0]["calories"] = 177
+        payload = dict(items=json.dumps(items), meal_type="breakfast",
+                       idempotency_key=generate_idempotency_key())
+        self.assertTrue(self.submit("/meals/confirm", **payload).get_json()["ok"])
+        self.assertEqual(self.submit("/meals/confirm", **payload).status_code, 409)
+        self.assertEqual(MealEntry.query.one().calories, 177)
+        self.assertEqual(self.client.get("/meals/search").get_json()["items"][0]["calories"], 177)
+
+    def test_rule_coach_only_logs_completed_runs(self):
+        from app.dashboard import process_coach_message
+
+        for message in ("Did I do a 45 min run?", "I did not do a 45 min run",
+                        "I plan to do a 45 min run tomorrow"):
+            with self.subTest(message=message):
+                process_coach_message(self.user, message, self.now)
+                self.assertEqual(ScheduledWorkout.query.filter_by(status="completed").count(), 0)
+        process_coach_message(self.user, "I did a 45 min run", self.now)
+        workout = ScheduledWorkout.query.filter_by(status="completed").one()
+        self.assertEqual((workout.title, workout.duration_minutes, workout.status),
+                         ("Run", 45, "completed"))
+
+    def test_invalid_manual_meal_does_not_consume_key(self):
+        key = generate_idempotency_key()
+
+        def meal(calories):
+            return self.submit("/meals/add", name="Apple", calories=calories, idempotency_key=key)
+
+        self.assertEqual(meal("0").status_code, 400)
+        self.assertEqual(meal("100").status_code, 200)
+        self.assertEqual(meal("100").status_code, 409)
+        self.assertEqual(MealEntry.query.one().calories, 100)
+
+    def test_invalid_water_can_retry_with_same_key_exactly_once(self):
+        key = generate_idempotency_key()
+
+        def water(amount):
+            return self.submit("/water/add", amount_ml=amount, idempotency_key=key)
+
+        self.assertEqual(water("0").status_code, 400)
+        self.assertEqual(water("250").status_code, 200)
+        self.assertEqual(water("250").status_code, 409)
+        self.assertEqual(WaterLog.query.one().amount_ml, 250)
+
+    def test_meal_confirmation_rejects_malformed_or_partial_batches(self):
+        item = dict(name="Apple", portion="1 small", calories=75, protein=0, carbs=17, fats=0)
+        for bad in ["not json", "[]", "null", json.dumps([item, {**item, "calories": -1}]),
+                    json.dumps([item] * 13), json.dumps([item, {**item, "carbs": 1001}])]:
+            with self.subTest(items=bad):
+                response = self.submit("/meals/confirm", items=bad, meal_type="snack",
+                                       idempotency_key=generate_idempotency_key())
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(response.get_json()["ok"])
+                self.assertEqual(MealEntry.query.count(), 0)
+
+    def test_meal_confirmation_requires_csrf_and_key_and_scopes_recent(self):
+        other_uid = make_user(self.app, name="other")
+        db.session.add(MealEntry(user_id=other_uid, name="Other meal", calories=500))
+        db.session.commit()
+        self.assertEqual(self.client.get("/meals/search").get_json()["items"], [])
+        item = dict(name="Apple", portion="1 small", calories=75, protein=0, carbs=17, fats=0)
+        payload = dict(items=json.dumps([item]), meal_type="snack")
+        self.assertEqual(self.submit("/meals/confirm", **payload).status_code, 409)
+        response = self.client.post("/meals/confirm", data={
+            **payload, "idempotency_key": generate_idempotency_key(),
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(MealEntry.query.filter_by(user_id=self.uid).count(), 0)
+
+    def test_unmatched_food_remains_editable_when_ai_fails(self):
+        self.app.config.update(GEMINI_API_KEY="dummy", GROQ_API_KEY="dummy")
+        with patch("app.meal_preview.providers.gemini_generate", side_effect=TimeoutError) as primary, \
+                patch("app.meal_preview.providers.groq_generate", side_effect=TimeoutError) as secondary:
+            response = self.submit("/meals/preview", text="xyzabc")
+        items = response.get_json()["items"]
+        self.assertEqual((items[0]["name"], items[0]["calories"]), ("xyzabc", 0))
+        primary.assert_called_once()
+        secondary.assert_called_once()
+        self.assertEqual(MealEntry.query.count(), 0)
+
+    def test_preview_ignores_non_meal_ai_actions(self):
+        self.app.config.update(GEMINI_API_KEY="dummy")
+        actions = [{"type": "log_weight", "weight": 90},
+                   {"type": "log_meal", "name": "xyzabc", "quantity": 1, "calories": 125}]
+        with patch("app.meal_preview.providers.gemini_generate", return_value={"actions": actions}):
+            response = self.submit("/meals/preview", text="xyzabc")
+        self.assertEqual(response.get_json()["items"][0]["calories"], 125)
+        self.assertEqual(WeightLog.query.count(), 0)
+        self.assertEqual(MealEntry.query.count(), 0)
+
+
+class SignupFlowTest(AppContextTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client = self.app.test_client()
+        with self.client.session_transaction() as session:
+            session["_csrf_token"] = "test-token"
+
+    def signup(self, name, email):
+        return self.client.post("/login", data=dict(
+            action="signup", name=name, email=email, password="Test12345", csrf_token="test-token",
+        ))
+
+    def test_taken_name_and_email_on_different_accounts(self):
+        make_user(self.app, name="first")
+        make_user(self.app, name="second")
+        self.assertEqual(self.signup("First", "second@test.dev").status_code, 409)
+        self.assertEqual(User.query.count(), 2)
+
+    def test_nonfinite_height_and_local_first_weight_on_restart(self):
+        from app import _shift_stored_utc_rows_to_local
+
+        self.assertEqual(self.signup("new", "new@test.dev").location, "/onboarding")
+        data = {"gender": "male", "activity-level": "light", "age": 25, "weight": 72,
+                "target_weight": 67, "goal": "lose", "tz_offset": -330, "csrf_token": "test-token"}
+        result = self.client.post("/onboarding", data={**data, "height": "NaN"})
+        self.assertEqual(result.location, "/onboarding")
+        self.assertFalse(User.query.one().onboarding)
+        self.assertEqual(WeightLog.query.count(), 0)
+        result = self.client.post("/onboarding", data={**data, "height": 175})
+        self.assertEqual(result.location, "/dashboard")
+        self.assertEqual(User.query.one().tz_offset_minutes, -330)
+        original = WeightLog.query.one().date
+        _shift_stored_utc_rows_to_local()
+        self.assertEqual(WeightLog.query.one().date, original)

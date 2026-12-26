@@ -215,8 +215,16 @@ def invalidate_food_index() -> None:
     _INDEX["index"] = None
 
 
+# Keep both checks in one statement, but let SQLite use its fast COUNT(*)
+# and primary-key MAX lookups instead of scanning every row on every match.
+_FOOD_SIGNATURE = select(
+    select(func.count()).select_from(Food).scalar_subquery(),
+    select(func.max(Food.id)).scalar_subquery(),
+)
+
+
 def _table_signature() -> tuple:
-    return db.session.execute(select(func.count(Food.id), func.max(Food.id))).one()
+    return db.session.execute(_FOOD_SIGNATURE).one()
 
 
 def _entry_from_food(food: Food) -> dict:
@@ -286,6 +294,15 @@ def _build_index() -> dict:
         food for food in db.session.scalars(select(Food).order_by(Food.id)).all()
         if not is_implausible_food(food.name, food.serving, food.calories)
     ]
+    if not rows:
+        # A new installation may not have run seed-content yet. Use the same
+        # starter catalogue in memory, never write Food rows during a lookup.
+        from .admin import STARTER_FOODS
+        rows = [
+            Food(name=name, serving=serving, calories=kcal, protein=p, carbs=c, fats=f,
+                 unit_grams=json.dumps(default_unit_grams_for(name) or {}))
+            for name, serving, kcal, p, c, f in STARTER_FOODS
+        ]
     entries: list[dict] = []
     phrases: list[tuple[str, list[str]]] = []  # (phrase, tokens) per entry key
     phrase_entry: list[int] = []
@@ -532,6 +549,24 @@ def food_db_matches(message_text: str, limit: int = 8) -> list[dict]:
         if len(out) >= limit:
             break
     return out
+
+
+def food_search(query: str, limit: int = 8) -> list[dict]:
+    """Allow typing part of a name or alias only in the suggestion list."""
+    needle = _phrase(query)
+    if not needle:
+        return []
+    index = _index()
+    matches = {}
+    for i, (phrase, _) in enumerate(index["phrases"]):
+        if phrase.startswith(needle) or " " + needle in phrase:
+            food_id = index["phrase_entry"][i]
+            rank = (phrase != needle, not phrase.startswith(needle), len(phrase))
+            if food_id not in matches or rank < matches[food_id]:
+                matches[food_id] = rank
+    if not matches:
+        return food_db_matches(query, limit)
+    return [index["entries"][idx] for idx in sorted(matches, key=matches.get)[:limit]]
 
 
 def resolve_food(name: str | None) -> dict | None:

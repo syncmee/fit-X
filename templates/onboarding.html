@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>fiT-X — Onboarding</title>
 <meta name="google-site-verification" content="YvyRv-trMgXgZ_1u2ymNwU7azKwdJRsldf5fVZw1heE" />
 <link rel="icon" href="/static/favicon.ico" sizes="48x48">
@@ -158,10 +158,10 @@
     position: relative;
     border: 1px solid rgba(255,255,255,0.08);
   }
-  .select-card:hover {
+  @media (hover: hover) and (pointer: fine) { .select-card:hover {
     border-color: rgba(255,255,255,0.2);
     background: rgba(255,255,255,0.04);
-  }
+  } }
   .select-card.selected {
     border-color: transparent;
     background: linear-gradient(rgba(255,255,255,0.05), rgba(255,255,255,0.02));
@@ -201,7 +201,7 @@
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
     transition: left 0.6s;
   }
-  .btn-shine:hover::after { left: 120%; }
+  @media (hover: hover) and (pointer: fine) { .btn-shine:hover::after { left: 120%; } }
 
   /* Terminal blinking cursor */
   @keyframes blink {
@@ -252,7 +252,7 @@
   }
 </style>
 </head>
-<body class="bg-bg text-white antialiased min-h-screen flex flex-col">
+<body class="fitx-app bg-bg text-white antialiased min-h-screen flex flex-col">
 
 <!-- Top Nav -->
 <nav class="fixed top-0 left-0 right-0 z-50 glass-strong border-b border-white/5">
@@ -261,7 +261,7 @@
       <span class="font-bold text-lg tracking-tighter-2">fiT<span class="grad-text">-X</span></span>
     </a>
 
-    <div class="hidden md:flex items-center gap-3 text-[11px] font-mono uppercase tracking-wider text-gray-500">
+    <div class="hidden md:flex items-center gap-3 text-xs font-mono uppercase tracking-wider text-gray-500">
       <span class="pulse-dot" style="width: 6px; height: 6px;"></span>
       <span>Secure Setup · Session <span class="text-gray-400">8F2A-19X</span></span>
     </div>
@@ -312,9 +312,9 @@
     <div class="absolute inset-0 grid-bg opacity-30 pointer-events-none"></div>
     
     <div class="relative z-10 mt-8">
-      <div class="text-[11px] font-mono uppercase tracking-wider text-gray-400 flex items-center gap-2">
+      <div class="text-xs font-mono uppercase tracking-wider text-gray-400 flex items-center gap-2">
         <span class="pulse-dot" style="width: 6px; height: 6px;"></span>
-        Step <span id="stepIndicator" class="text-white">01</span> / 05
+        Step <span id="stepIndicator" class="text-white">01</span> / 04
       </div>
       <h2 class="mt-4 text-4xl xl:text-5xl font-extrabold tracking-tighter-2 leading-[0.95]">
         Let's calculate<br>
@@ -328,27 +328,27 @@
     <!-- Floating context cards that update -->
     <div class="relative z-10 space-y-4 max-w-sm">
       <div class="glass-strong rounded-xl p-4 border border-white/10">
-        <div class="text-[10px] font-mono uppercase tracking-wider text-gray-500 mb-2">Live Calculation</div>
+        <div class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-2">Live Calculation</div>
         <div class="grid grid-cols-3 gap-4">
           <div>
-            <div class="text-[9px] font-mono text-gray-600">BMR</div>
+            <div class="text-xs font-mono text-gray-600">BMR</div>
             <div id="liveBMR" class="text-xl font-bold tracking-tighter-2 mt-1">--</div>
           </div>
           <div>
-            <div class="text-[9px] font-mono text-gray-600">TDEE</div>
+            <div class="text-xs font-mono text-gray-600">TDEE</div>
             <div id="liveTDEE" class="text-xl font-bold tracking-tighter-2 mt-1">--</div>
           </div>
           <div>
-            <div class="text-[9px] font-mono text-gray-600">BMI</div>
+            <div class="text-xs font-mono text-gray-600">BMI</div>
             <div id="liveBMI" class="text-xl font-bold tracking-tighter-2 mt-1">--</div>
           </div>
         </div>
-        <div class="mt-3 pt-3 border-t border-white/5 text-[10px] font-mono text-gray-500">
+        <div class="mt-3 pt-3 border-t border-white/5 text-xs font-mono text-gray-500">
           Updates in real-time as you input your stats
         </div>
       </div>
       
-      <div class="flex items-center gap-3 text-[11px] font-mono text-gray-500">
+      <div class="flex items-center gap-3 text-xs font-mono text-gray-500">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         Your data is encrypted. We never sell, only compute.
       </div>
@@ -361,12 +361,12 @@
     
     <!-- Progress Bar -->
     <div class="relative z-10 mb-12 mt-4">
-      <div class="flex justify-between text-[10px] font-mono uppercase tracking-wider text-gray-500 mb-2">
+      <div class="flex justify-between text-xs font-mono uppercase tracking-wider text-gray-500 mb-2">
         <span>Setup Progress</span>
-        <span id="progressPercent">20%</span>
+        <span id="progressPercent">25%</span>
       </div>
       <div class="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-        <div id="progressBar" class="h-full grad-bg rounded-full transition-all duration-500 ease-out" style="width: 20%"></div>
+        <div id="progressBar" class="h-full grad-bg rounded-full transition-all duration-500 ease-out" style="width: 25%"></div>
       </div>
     </div>
 
@@ -380,7 +380,7 @@
 
         <!-- Sex -->
         <div class="mb-8">
-          <label class="text-[10px] font-mono uppercase tracking-wider text-gray-500 mb-3 block">Sex</label>
+          <label class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-3 block">Sex</label>
           <div class="grid grid-cols-2 gap-3">
             <button type="button" onclick="selectSex('male', this)" class="seg-btn active input-field rounded-lg py-4 text-sm font-medium flex items-center justify-center gap-2">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="14" r="6"/><path d="M14 10l7-7M16 3h5v5"/></svg>
@@ -394,74 +394,71 @@
         </div>
 
         <!-- Age, Height, Weight Grid -->
-        <div class="grid grid-cols-3 gap-4 mb-8">
+        <div class="grid grid-cols-3 gap-2 mb-8">
           <div>
-            <label class="text-[10px] font-mono uppercase tracking-wider text-gray-500 mb-2 block">Age</label>
+            <label for="inAge" class="text-xs font-mono text-gray-500 mb-2 block">Age (yrs)</label>
             <div class="relative">
-              <input id="inAge" name="age" type="number" min="13" max="100" value="29" required class="input-field rounded-lg w-full px-4 py-3.5 text-lg font-mono font-semibold pr-8">
-              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-gray-600">yrs</span>
+              <input id="inAge" name="age" type="number" min="13" max="100" inputmode="numeric" required class="input-field rounded-lg w-full px-2 py-3.5 font-mono font-semibold">
             </div>
           </div>
           <div>
-            <label class="text-[10px] font-mono uppercase tracking-wider text-gray-500 mb-2 block">Height</label>
+            <label for="inHeight" class="text-xs font-mono text-gray-500 mb-2 block">Height (cm)</label>
             <div class="relative">
-              <input id="inHeight" name="height" type="number" min="100" max="260" step="0.1" value="178" required class="input-field rounded-lg w-full px-4 py-3.5 text-lg font-mono font-semibold pr-8">
-              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-gray-600">cm</span>
+              <input id="inHeight" name="height" type="number" min="100" max="260" step="0.1" inputmode="decimal" required class="input-field rounded-lg w-full px-2 py-3.5 font-mono font-semibold">
             </div>
           </div>
           <div>
-            <label class="text-[10px] font-mono uppercase tracking-wider text-gray-500 mb-2 block">Weight</label>
+            <label for="inWeight" class="text-xs font-mono text-gray-500 mb-2 block">Weight (kg)</label>
             <div class="relative">
-              <input id="inWeight" name="weight" type="number" min="30" max="350" step="0.1" value="82" required class="input-field rounded-lg w-full px-4 py-3.5 text-lg font-mono font-semibold pr-8">
-              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-gray-600">kg</span>
+              <input id="inWeight" name="weight" type="number" min="30" max="350" step="0.1" inputmode="decimal" required class="input-field rounded-lg w-full px-2 py-3.5 font-mono font-semibold">
             </div>
           </div>
         </div>
 
         <!-- Activity Level -->
         <div class="mb-10">
-          <label class="text-[10px] font-mono uppercase tracking-wider text-gray-500 mb-3 block">Activity Level</label>
+          <label class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-3 block">Activity Level</label>
           <div id="activityContainer" class="space-y-2">
             <button type="button" onclick="selectActivity(1.2, 'Sedentary', 'sedentary', this)" class="select-card w-full text-left input-field rounded-lg p-4 flex justify-between items-center">
               <div>
                 <div class="text-sm font-semibold">Sedentary</div>
-                <div class="text-[11px] text-gray-500 font-mono mt-1">Office job, little exercise</div>
+                <div class="text-xs text-gray-500 font-mono mt-1">Office job, little exercise</div>
               </div>
-              <span class="text-[10px] font-mono text-gray-600">×1.2</span>
+              <span class="text-xs font-mono text-gray-600">×1.2</span>
             </button>
             <button type="button" onclick="selectActivity(1.375, 'Light', 'light', this)" class="select-card w-full text-left input-field rounded-lg p-4 flex justify-between items-center">
               <div>
                 <div class="text-sm font-semibold">Light</div>
-                <div class="text-[11px] text-gray-500 font-mono mt-1">1-3 days/wk exercise</div>
+                <div class="text-xs text-gray-500 font-mono mt-1">1-3 days/wk exercise</div>
               </div>
-              <span class="text-[10px] font-mono text-gray-600">×1.375</span>
+              <span class="text-xs font-mono text-gray-600">×1.375</span>
             </button>
             <button type="button" onclick="selectActivity(1.55, 'Moderate', 'moderate', this)" class="select-card selected w-full text-left input-field rounded-lg p-4 flex justify-between items-center">
               <div>
                 <div class="text-sm font-semibold">Moderate</div>
-                <div class="text-[11px] text-gray-500 font-mono mt-1">3-5 days/wk exercise</div>
+                <div class="text-xs text-gray-500 font-mono mt-1">3-5 days/wk exercise</div>
               </div>
-              <span class="text-[10px] font-mono text-gray-600">×1.55</span>
+              <span class="text-xs font-mono text-gray-600">×1.55</span>
             </button>
             <button type="button" onclick="selectActivity(1.9, 'Athlete', 'athlete', this)" class="select-card w-full text-left input-field rounded-lg p-4 flex justify-between items-center">
               <div>
                 <div class="text-sm font-semibold">Very Active / Athlete</div>
-                <div class="text-[11px] text-gray-500 font-mono mt-1">6-7 days/wk or physical job</div>
+                <div class="text-xs text-gray-500 font-mono mt-1">6-7 days/wk or physical job</div>
               </div>
-              <span class="text-[10px] font-mono text-gray-600">×1.9</span>
+              <span class="text-xs font-mono text-gray-600">×1.9</span>
             </button>
           </div>
         </div>
 
         <!-- Training Environment -->
         <div class="mb-10">
-          <label class="text-[10px] font-mono uppercase tracking-wider text-gray-500 mb-3 block">Where do you usually train?</label>
+          <label class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-3 block">Where do you usually train?</label>
           <div id="envContainer" class="grid grid-cols-3 gap-3">
             <button type="button" onclick="selectEnv('gym', this)" class="select-card input-field rounded-lg py-3.5 text-sm font-medium text-center">Gym</button>
             <button type="button" onclick="selectEnv('home', this)" class="select-card input-field rounded-lg py-3.5 text-sm font-medium text-center">Home</button>
             <button type="button" onclick="selectEnv('home_gym', this)" class="select-card input-field rounded-lg py-3.5 text-sm font-medium text-center">Home + kit</button>
           </div>
-          <div class="text-[11px] font-mono text-gray-600 mt-2">Optional — powers your session plans. Skip and the coach asks later.</div>
+          <div class="text-xs font-mono text-gray-600 mt-2">Optional — powers your session plans. Skip and the coach asks later.</div>
         </div>
 
         <div class="flex justify-end">
@@ -478,33 +475,38 @@
         <p class="text-sm text-gray-400 mb-8">This determines your calorie target and macro split. You can change this later.</p>
 
         <div class="space-y-4">
-          <div onclick="selectGoal('lose', this)" class="select-card input-field rounded-2xl p-6 cursor-pointer">
+          <div role="button" tabindex="0" aria-pressed="false" onclick="selectGoal('lose', this)" class="select-card input-field rounded-2xl p-6 cursor-pointer">
             <div class="flex items-center justify-between mb-4">
-              <span class="text-[10px] font-mono uppercase tracking-wider text-yellow border border-yellow/30 px-2 py-1 rounded">Lose</span>
-              <span class="text-[10px] font-mono text-gray-500">−0.5 to −1.0 kg/wk</span>
+              <span class="text-xs font-mono uppercase tracking-wider text-yellow border border-yellow/30 px-2 py-1 rounded">Lose</span>
+              <span class="text-xs font-mono text-gray-500">−0.25 to −0.75 kg/wk</span>
             </div>
             <h4 class="text-2xl font-bold tracking-tighter-2">Cut phase</h4>
             <p class="text-xs text-gray-400 mt-2 leading-relaxed">Sustainable deficit, protein-forward macros to preserve lean mass.</p>
           </div>
 
-          <div onclick="selectGoal('maintain', this)" class="select-card input-field rounded-2xl p-6 cursor-pointer">
+          <div role="button" tabindex="0" aria-pressed="false" onclick="selectGoal('maintain', this)" class="select-card input-field rounded-2xl p-6 cursor-pointer">
             <div class="flex items-center justify-between mb-4">
-              <span class="text-[10px] font-mono uppercase tracking-wider text-gray-300 border border-white/20 px-2 py-1 rounded">Maintain</span>
-              <span class="text-[10px] font-mono text-gray-500">±0.2 kg/wk</span>
+              <span class="text-xs font-mono uppercase tracking-wider text-gray-300 border border-white/20 px-2 py-1 rounded">Maintain</span>
+              <span class="text-xs font-mono text-gray-500">Stable weight</span>
             </div>
             <h4 class="text-2xl font-bold tracking-tighter-2">Recomp</h4>
             <p class="text-xs text-gray-400 mt-2 leading-relaxed">Maintenance calories, high protein, slow body-comp shift.</p>
           </div>
 
-          <div onclick="selectGoal('gain', this)" class="select-card input-field rounded-2xl p-6 cursor-pointer">
+          <div role="button" tabindex="0" aria-pressed="false" onclick="selectGoal('gain', this)" class="select-card input-field rounded-2xl p-6 cursor-pointer">
             <div class="flex items-center justify-between mb-4">
-              <span class="text-[10px] font-mono uppercase tracking-wider text-green border border-green/30 px-2 py-1 rounded">Gain</span>
-              <span class="text-[10px] font-mono text-gray-500">+0.25 to +0.5 kg/wk</span>
+              <span class="text-xs font-mono uppercase tracking-wider text-green border border-green/30 px-2 py-1 rounded">Gain</span>
+              <span class="text-xs font-mono text-gray-500">+0.125 to +0.4 kg/wk</span>
             </div>
             <h4 class="text-2xl font-bold tracking-tighter-2">Lean bulk</h4>
             <p class="text-xs text-gray-400 mt-2 leading-relaxed">Small surplus, progressive overload for clean composition gains.</p>
           </div>
         </div>
+
+        <div id="goalError" role="alert" class="text-sm text-red-300 mt-3"></div>
+        <label for="inTarget" class="block mt-6 mb-2 text-sm font-medium">Target weight (kg)</label>
+        <input id="inTarget" name="target_weight" type="number" inputmode="decimal" min="30" max="350" step="0.1" required
+               class="input-field rounded-lg w-full px-4 py-3 font-mono" oninput="this.setCustomValidity('')">
 
         <div class="flex justify-between mt-10">
           <button type="button" onclick="nextStep(1)" class="inline-flex items-center gap-2 text-sm font-medium text-gray-400 hover:text-white px-6 py-3.5 transition">
@@ -528,9 +530,9 @@
             <span class="text-sm font-medium text-gray-300">Weekly rate</span>
             <span id="paceValue" class="text-sm font-mono font-bold text-green">−0.5 kg/wk</span>
           </div>
-          <input id="paceSlider" type="range" min="1" max="3" value="2" step="1" class="w-full" oninput="updatePace(this.value)">
+          <input aria-label="Weekly rate" id="paceSlider" type="range" min="1" max="3" value="2" step="1" class="w-full" oninput="updatePace(this.value)">
           
-          <div class="flex justify-between text-[10px] font-mono text-gray-600 mt-2">
+          <div class="flex justify-between text-xs font-mono text-gray-600 mt-2">
             <span>Conservative</span>
             <span>Balanced</span>
             <span>Aggressive</span>
@@ -538,21 +540,21 @@
 
           <div class="mt-6 pt-6 border-t border-white/5 grid grid-cols-2 gap-4">
             <div>
-              <div class="text-[10px] font-mono uppercase text-gray-500">Daily Target</div>
+              <div class="text-xs font-mono uppercase text-gray-500">Daily Target</div>
               <div class="text-3xl font-bold tracking-tighter-2 mt-1 grad-text" id="finalKcal">--</div>
-              <div class="text-[10px] font-mono text-gray-600 mt-1">kcal / day</div>
+              <div class="text-xs font-mono text-gray-600 mt-1">kcal / day</div>
             </div>
             <div>
-              <div class="text-[10px] font-mono uppercase text-gray-500">Daily Deficit</div>
+              <div class="text-xs font-mono uppercase text-gray-500">Daily change</div>
               <div class="text-3xl font-bold tracking-tighter-2 mt-1 text-yellow" id="finalDeficit">--</div>
-              <div class="text-[10px] font-mono text-gray-600 mt-1">kcal / day</div>
+              <div class="text-xs font-mono text-gray-600 mt-1">kcal / day</div>
             </div>
           </div>
         </div>
 
-        <div class="text-[11px] font-mono text-gray-500 mb-10 flex items-start gap-2">
+        <div class="text-xs font-mono text-gray-500 mb-10 flex items-start gap-2">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 flex-shrink-0"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-          <span>Aggressive deficits may result in muscle loss. fiT-X will increase protein targets to mitigate this.</span>
+          <span>You can change your pace and targets in Settings.</span>
         </div>
 
         <div class="flex justify-between">
@@ -561,56 +563,32 @@
             Back
           </button>
           <button type="button" onclick="computePlan()" class="btn-shine relative inline-flex items-center gap-2 text-sm font-semibold text-black grad-bg px-6 py-3.5 rounded-md hover:opacity-90 transition">
-            Compute Plan
+            View plan
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
           </button>
         </div>
       </div>
 
-      <!-- STEP 4: Computing -->
-      <div id="step4" class="step text-center">
-        <div class="flex flex-col items-center justify-center py-10">
-          <div class="relative w-16 h-16 mb-8">
-            <div class="absolute inset-0 rounded-full grad-bg opacity-20 animate-ping"></div>
-            <div class="relative w-16 h-16 rounded-full grad-bg flex items-center justify-center">
-              <span class="font-mono font-bold text-black text-xl">X</span>
-            </div>
-          </div>
-          <h3 class="text-2xl font-bold tracking-tighter-2 mb-2">fiT-X is crunching numbers</h3>
-          <p class="text-sm text-gray-400 mb-8">Building your daily targets, macro split, and training schedule...</p>
-          
-          <div class="glass rounded-xl p-5 max-w-md w-full text-left font-mono text-xs space-y-2 border border-white/5">
-            <div id="log1" class="text-gray-600 flex items-center gap-2"><span class="text-gray-700">></span> <span>Parsing biometric profile...</span></div>
-            <div id="log2" class="text-gray-600 flex items-center gap-2"><span class="text-gray-700">></span> <span>Calculating BMR via Mifflin-St Jeor...</span></div>
-            <div id="log3" class="text-gray-600 flex items-center gap-2"><span class="text-gray-700">></span> <span>Multiplying by activity factor...</span></div>
-            <div id="log4" class="text-gray-600 flex items-center gap-2"><span class="text-gray-700">></span> <span>Adjusting target for goal deficit...</span></div>
-            <div id="log5" class="text-gray-600 flex items-center gap-2"><span class="text-gray-700">></span> <span>Optimizing macro ratios for lean mass...</span></div>
-            <div id="log6" class="text-gray-600 flex items-center gap-2"><span class="text-gray-700">></span> <span>Initializing fiT-X AI Coach profile...</span></div>
-            <div id="log7" class="text-gray-600 flex items-center gap-2"><span class="text-gray-700">></span> <span>Generating daily schedule...</span></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- STEP 5: Result -->
-      <div id="step5" class="step">
+      <!-- STEP 4: Result -->
+      <div id="step4" class="step">
         <div class="text-center mb-10">
           <div class="inline-flex items-center justify-center w-12 h-12 rounded-full grad-bg mb-4">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
           </div>
           <h3 class="text-3xl font-bold tracking-tighter-2 mb-2">Your plan is ready</h3>
-          <p class="text-sm text-gray-400">Your daily targets are locked in. The fiT-X coach will adjust them daily at 04:30.</p>
+          <p class="text-sm text-gray-400">Your target is <span id="resultTarget"></span> kg. You can edit your plan in Settings.</p>
         </div>
 
         <div class="grid grid-cols-2 gap-4 mb-6">
           <div class="glass-strong rounded-xl p-5 border border-white/10">
-            <div class="text-[10px] font-mono uppercase tracking-wider text-gray-500">Daily Target</div>
+            <div class="text-xs font-mono uppercase tracking-wider text-gray-500">Daily Target</div>
             <div class="text-4xl font-bold tracking-tighter-2 mt-1 grad-text" id="rKcal">--</div>
-            <div class="text-[10px] font-mono text-gray-600 mt-1">kcal / day</div>
+            <div class="text-xs font-mono text-gray-600 mt-1">kcal / day</div>
           </div>
           <div class="glass-strong rounded-xl p-5 border border-white/10">
-            <div class="text-[10px] font-mono uppercase tracking-wider text-gray-500">Goal Pace</div>
+            <div class="text-xs font-mono uppercase tracking-wider text-gray-500">Goal Pace</div>
             <div class="text-4xl font-bold tracking-tighter-2 mt-1" id="rPace">--</div>
-            <div class="text-[10px] font-mono text-gray-600 mt-1">estimated rate</div>
+            <div class="text-xs font-mono text-gray-600 mt-1">estimated rate</div>
           </div>
         </div>
 
@@ -626,26 +604,26 @@
             <div>
               <div class="flex items-center gap-1.5 mb-1">
                 <div class="w-2 h-2 rounded-sm bg-yellow"></div>
-                <span class="text-[10px] font-mono uppercase text-gray-500">Protein</span>
+                <span class="text-xs font-mono uppercase text-gray-500">Protein</span>
               </div>
               <div class="text-xl font-bold tracking-tighter-2" id="rProtein">--</div>
-              <div class="text-[10px] font-mono text-gray-600">grams</div>
+              <div class="text-xs font-mono text-gray-600">grams</div>
             </div>
             <div>
               <div class="flex items-center gap-1.5 mb-1">
                 <div class="w-2 h-2 rounded-sm bg-green"></div>
-                <span class="text-[10px] font-mono uppercase text-gray-500">Carbs</span>
+                <span class="text-xs font-mono uppercase text-gray-500">Carbs</span>
               </div>
               <div class="text-xl font-bold tracking-tighter-2" id="rCarbs">--</div>
-              <div class="text-[10px] font-mono text-gray-600">grams</div>
+              <div class="text-xs font-mono text-gray-600">grams</div>
             </div>
             <div>
               <div class="flex items-center gap-1.5 mb-1">
                 <div class="w-2 h-2 rounded-sm bg-white/40"></div>
-                <span class="text-[10px] font-mono uppercase text-gray-500">Fats</span>
+                <span class="text-xs font-mono uppercase text-gray-500">Fats</span>
               </div>
               <div class="text-xl font-bold tracking-tighter-2" id="rFats">--</div>
-              <div class="text-[10px] font-mono text-gray-600">grams</div>
+              <div class="text-xs font-mono text-gray-600">grams</div>
             </div>
           </div>
         </div>
@@ -657,12 +635,12 @@
           <div>
             <div class="text-xs font-semibold mb-1">fiT-X Coach · First message</div>
             <p class="text-xs text-gray-400 leading-relaxed">
-              Welcome. I've set your daily target to <span id="coachKcal" class="font-mono text-green">--</span> kcal. Log your first meal or workout whenever you're ready. I'll watch the trend and adjust things if we plateau.
+              Welcome. I've set your daily target to <span id="coachKcal" class="font-mono text-green">--</span> kcal. Log your first meal or workout whenever you're ready.
             </p>
           </div>
         </div>
 
-        <button type="button" onclick="finishOnboarding()" class="btn-shine relative w-full inline-flex items-center justify-center gap-2 text-sm font-semibold text-black grad-bg px-6 py-4 rounded-md hover:opacity-90 transition">
+        <button type="button" onclick="finishOnboarding(this)" class="btn-shine relative w-full inline-flex items-center justify-center gap-2 text-sm font-semibold text-black grad-bg px-6 py-4 rounded-md hover:opacity-90 transition">
           Enter Dashboard
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
         </button>
@@ -676,18 +654,25 @@
   // State
   const state = {
     sex: 'male',
-    age: 29,
-    height: 178,
-    weight: 82,
+    age: null,
+    height: null,
+    weight: null,
     activity: 1.55,
     activityName: 'Moderate',
     activityLevel: 'moderate',
-    goal: 'lose',
+    goal: null,
     pace: 2 // 1=slow, 2=balanced, 3=aggressive
   };
 
   // Live calculations on Step 1
+  const biometrics = Array.from(document.querySelectorAll('#step1 input'));
+  const targetInput = document.getElementById('inTarget');
   function calcLiveStats() {
+    if (biometrics.some(input => !input.validity.valid)) {
+      for (const id of ['liveBMR', 'liveTDEE', 'liveBMI']) document.getElementById(id).textContent = '--';
+      return;
+    }
+    biometrics.forEach(input => state[input.name] = input.valueAsNumber);
     const bmr = state.sex === 'male' 
       ? 10 * state.weight + 6.25 * state.height - 5 * state.age + 5
       : 10 * state.weight + 6.25 * state.height - 5 * state.age - 161;
@@ -702,14 +687,7 @@
     return { bmr, tdee };
   }
 
-  // Input listeners for Step 1
-  ['inAge', 'inHeight', 'inWeight'].forEach(id => {
-    document.getElementById(id).addEventListener('input', (e) => {
-      const key = id.replace('in', '').toLowerCase();
-      state[key] = parseFloat(e.target.value) || 0;
-      calcLiveStats();
-    });
-  });
+  biometrics.forEach(input => input.addEventListener('input', calcLiveStats));
 
   function selectSex(sex, el) {
     state.sex = sex;
@@ -729,10 +707,31 @@
 
   // Step Navigation
   function nextStep(step) {
+    const active = document.querySelector('.step.active');
+    if (active.id === 'step1' && step === 2) {
+      if (!biometrics.every(input => input.reportValidity())) return;
+      calcLiveStats();
+    }
+    if (active.id === 'step2' && step === 3) {
+      if (!state.goal) {
+        document.getElementById('goalError').textContent = 'Choose a goal before continuing.';
+        active.querySelector('[role="button"]').focus();
+        return;
+      }
+      const target = targetInput.valueAsNumber;
+      targetInput.setCustomValidity(
+        state.goal === 'lose' && target >= state.weight ? 'Enter a target below your current weight.' :
+        state.goal === 'gain' && target <= state.weight ? 'Enter a target above your current weight.' : '');
+      if (!targetInput.reportValidity()) return;
+    }
     document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
     document.getElementById('step' + step).classList.add('active');
 
-    const percent = (step / 5) * 100;
+    const heading = document.querySelector('.step.active h3');
+    heading.tabIndex = -1;
+    heading.focus({preventScroll:true});
+    window.scrollTo(0, 0);
+    const percent = (step / 4) * 100;
     document.getElementById('progressBar').style.width = percent + '%';
     document.getElementById('progressPercent').textContent = percent + '%';
     document.getElementById('stepIndicator').textContent = String(step).padStart(2, '0');
@@ -740,9 +739,17 @@
     if (step === 3) updatePace(state.pace);
   }
 
+  document.querySelectorAll('#step2 [role="button"]').forEach(card => card.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
+  }));
+
   // Step 2: Goal Selection
   function selectGoal(goal, el) {
     state.goal = goal;
+    document.getElementById('goalError').textContent = '';
+    targetInput.setCustomValidity('');
+    document.querySelectorAll('#step2 .select-card').forEach(c => c.setAttribute('aria-pressed', String(c === el)));
+    document.getElementById('paceSlider').value = 2;
     document.querySelectorAll('#step2 .select-card').forEach(c => c.classList.remove('selected'));
     el.classList.add('selected');
     // Reset pace to balanced when changing goal
@@ -783,27 +790,15 @@
     return { tdee, targetKcal, kcalAdjust };
   }
 
-  // Step 4: Compute & terminal animation
   function computePlan() {
+    const slider = document.getElementById('paceSlider');
+    if (!slider.reportValidity()) return;
+    state.pace = slider.valueAsNumber;
+    document.getElementById('resultTarget').textContent = targetInput.value;
     nextStep(4);
-
-    const logs = ['log1', 'log2', 'log3', 'log4', 'log5', 'log6', 'log7'];
-    logs.forEach((id, i) => {
-      setTimeout(() => {
-        const el = document.getElementById(id);
-        el.classList.remove('text-gray-600');
-        el.classList.add('text-green');
-        el.innerHTML = `<span class="text-gray-500">></span> <span>${el.querySelector('span').textContent}</span> <span class="text-gray-600">[OK]</span>`;
-      }, 400 * (i + 1));
-    });
-
-    setTimeout(() => {
-      generateFinalPlan();
-      nextStep(5);
-    }, 4000);
+    generateFinalPlan();
   }
 
-  // Step 5: Generate Final Plan UI
   function generateFinalPlan() {
     const { targetKcal, kcalAdjust } = updatePace(state.pace);
     
@@ -835,7 +830,7 @@
     // Render Donut Chart
     const options = {
       series: [proteinGrams, carbGrams, fatGrams],
-      chart: { type: 'donut', height: 200, fontFamily: 'Inter, sans-serif', animations: { enabled: true, speed: 800 } },
+      chart: { type: 'donut', height: 200, fontFamily: 'Inter, sans-serif', animations: { enabled: !matchMedia('(prefers-reduced-motion: reduce)').matches, speed: 400 } },
       labels: ['Protein', 'Carbs', 'Fats'],
       colors: ['#fef08a', '#4ade80', 'rgba(255,255,255,0.4)'],
       stroke: { width: 0 },
@@ -849,7 +844,7 @@
               total: {
                 show: true,
                 label: 'Daily kcal',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontFamily: 'JetBrains Mono, monospace',
                 color: '#6B7280',
                 formatter: () => targetKcal.toLocaleString()
@@ -873,25 +868,16 @@
     }
   }
 
-  function finishOnboarding() {
+  function finishOnboarding(button) {
+    if (button.disabled || !document.getElementById('onboardingForm').reportValidity()) return;
+    button.disabled = true;
+    button.textContent = 'Saving plan…';
     // Sync state to hidden fields
     document.getElementById('fieldGender').value = state.sex;
     document.getElementById('fieldActivityLevel').value = state.activityLevel;
     document.getElementById('fieldGoal').value = state.goal;
     document.getElementById('fieldPace').value = state.pace;
     document.getElementById('fieldEnv').value = envChoice;
-
-    // Calculate dynamic target weight since the UI implies it based on pace and goal
-    let targetWeight = parseFloat(state.weight);
-    if (state.goal === 'lose') targetWeight -= 5;
-    if (state.goal === 'gain') targetWeight += 5;
-
-    // Create hidden target_weight input
-    const twInput = document.createElement('input');
-    twInput.type = 'hidden';
-    twInput.name = 'target_weight';
-    twInput.value = targetWeight;
-    document.getElementById('onboardingForm').appendChild(twInput);
 
     // Report this device's UTC offset so the first weight log is stamped in
     // the user's own wall clock (JS getTimezoneOffset convention, e.g. -330 for IST).

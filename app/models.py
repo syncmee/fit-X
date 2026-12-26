@@ -414,6 +414,19 @@ def load_user(user_id: str):
     return user
 
 
+@event.listens_for(User, "after_insert")
+def _mark_new_user_local(mapper, connection, user):
+    """New accounts already record wall time, including their first check-in.
+
+    Mark them in the same transaction as signup. SQLite can reuse a deleted
+    user's id, which may already have a marker.
+    """
+    connection.execute(
+        db.text("INSERT INTO tz_local_migration (user_id) VALUES (:uid) ON CONFLICT (user_id) DO NOTHING"),
+        {"uid": user.id},
+    )
+
+
 # Columns stamped with the user's wall clock when a write leaves them empty.
 _LOCAL_NOW_COLUMNS = {
     WeightLog: "date",

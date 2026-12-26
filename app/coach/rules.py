@@ -260,6 +260,14 @@ def _looks_like_meal_log(message: str) -> bool:
 
 
 def _looks_like_workout_log(message: str) -> bool:
+    # Accept a direct report without making "run" a loose keyword:
+    # "Did I run?", "I didn't run" and future plans aren't completions.
+    if re.fullmatch(
+        r"(?:i )?(?:just )?did (?:a |an )?(?:\d{1,3}\s*(?:mins?|minutes?|hrs?|hours?) )?"
+        r"run(?: today| yesterday)?[.!]*",
+        message,
+    ):
+        return True
     workout_keywords = ("workout", "session", "training", "trained", "completed", "finished", "lifted") + _ACTIVITY_KEYWORDS
     log_keywords = ("log", "track", "completed", "finished", "done", "did")
     return any(keyword in message for keyword in workout_keywords) and any(

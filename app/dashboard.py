@@ -36,6 +36,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .extensions import db, limiter
 from . import foods as foods_module
+from .meal_preview import confirmed_items, preview_items, search_items
 from .coach import ENVIRONMENT_ASK, CoachOutcome
 from .coach import providers as providers_module
 from . import cron as cron_module
@@ -68,6 +69,7 @@ from .models import (
     WaterLog,
     WeightLog,
 )
+from .responses import action_response
 from .plans import build_plan
 from .validation import validate_environment, validate_profile_form
 from .timeutil import (
@@ -105,6 +107,8 @@ _LAST_ACTIVE_INTERVAL = timedelta(minutes=5)
 def touch_last_active():
     """Keep User.last_active_at fresh for the admin panel's DAU/WAU stats.
     User wall clock (app/timeutil.py), refreshed at most every 5 minutes."""
+    if request.endpoint in {"dashboard.meals_preview", "dashboard.meals_search"}:
+        return None  # A preview is entirely read-only.
     if current_user.is_authenticated:
         now = user_now(current_user)
         last = current_user.last_active_at
@@ -354,10 +358,10 @@ def _build_week_net(user: User, local_now: datetime, target_kcal: int) -> tuple[
     nets: list = []
     for offset in range(7):
         day = week_start + timedelta(days=offset)
-        if day > today:
+        if day > today or day not in per_day:
             nets.append(None)
         else:
-            nets.append(int(per_day.get(day, 0) or 0) - target_kcal)
+            nets.append(per_day[day] - target_kcal)
     return labels, nets
 
 
@@ -387,9 +391,11 @@ def _build_week_activity(user: User, local_now: datetime) -> dict:
         select(ScheduledWorkout)
         .where(
             ScheduledWorkout.user_id == user.id,
+            ScheduledWorkout.status.in_(("scheduled", "completed")),
             ScheduledWorkout.scheduled_for >= week_start,
             ScheduledWorkout.scheduled_for < week_end,
         )
+        .order_by(ScheduledWorkout.scheduled_for, ScheduledWorkout.id)
     ).scalars().all()
 
     # Stats count only sessions the user actually did — a scheduled workout
@@ -412,6 +418,7 @@ def _build_week_activity(user: User, local_now: datetime) -> dict:
         "minutes": minutes,
         "total_minutes": total_minutes,
         "session_count": session_count,
+        "strip": _build_week_strip(today, week_start.date(), workouts),
         "done_count": done_count,
         "avg_duration": round(total_minutes / done_count) if done_count else 0,
         "total_burned": total_burned,
@@ -481,7 +488,6 @@ def _build_heatmap_levels(user: User, local_now: datetime, days: int = 84) -> li
 # ============================================================
 
 GOAL_PHASE_LABELS = {"lose": "Cut Phase", "gain": "Bulk Phase", "maintain": "Maintain Phase"}
-WEIGHT_SERIES_LIMIT = 90
 RING_CIRCUMFERENCE = 97.3  # matches the r=15.5 SVG ring in the template
 HEATMAP_COLORS = ["bg-white/5", "bg-yellow/30", "bg-green/50", "bg-green"]
 
@@ -570,56 +576,29 @@ def _get_recent_completed(now: datetime, limit: int = 5) -> list[ScheduledWorkou
     )
 
 
-def _build_week_strip(now: datetime) -> list[dict]:
-    week_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    week_end = week_start + timedelta(days=7)
-    scheduled = db.session.execute(
-        select(ScheduledWorkout)
-        .where(
-            ScheduledWorkout.user_id == current_user.id,
-            ScheduledWorkout.status == "scheduled",
-            ScheduledWorkout.scheduled_for >= week_start,
-            ScheduledWorkout.scheduled_for < week_end,
-        )
-    ).scalars().all()
-    by_date: dict = {}
-    for workout in scheduled:
-        by_date.setdefault(workout.scheduled_for.date(), []).append(workout)
-
-    # Days with a completed session show as "done" on the strip — today keeps
-    # its live pulse while something is still queued.
-    completed = db.session.execute(
-        select(ScheduledWorkout.scheduled_for).where(
-            ScheduledWorkout.user_id == current_user.id,
-            ScheduledWorkout.status == "completed",
-            ScheduledWorkout.scheduled_for >= week_start,
-            ScheduledWorkout.scheduled_for < week_end,
-        )
-    ).scalars().all()
-    done_dates = {d.date() for d in completed}
+def _build_week_strip(today: date, monday: date, workouts: list[ScheduledWorkout]) -> list[dict]:
+    """Use exactly the sessions counted by the weekly activity summary."""
+    by_day: dict[date, list[ScheduledWorkout]] = {}
+    for workout in workouts:
+        by_day.setdefault(effective_date(workout.scheduled_for), []).append(workout)
 
     strip = []
     for offset in range(7):
-        day = (week_start + timedelta(days=offset)).date()
-        day_workouts = by_date.get(day, [])
-        is_today = offset == 0
-        if is_today and day_workouts:
-            state = "today"
-        elif day in done_dates:
-            state = "done"
-        elif day_workouts:
-            state = "planned"
+        day = monday + timedelta(days=offset)
+        sessions = by_day.get(day, [])
+        queued = next((session for session in sessions if session.status == "scheduled"), None)
+        if queued:
+            state = "today" if day == today else "planned"
         else:
-            state = "open"
-        strip.append(
-            {
-                "day_label": day.strftime("%a").upper(),
-                "date_label": day.strftime("%d"),
-                "title": day_workouts[0].title if day_workouts else "Rest",
-                "extra_count": len(day_workouts) - 1,
-                "state": state,
-            }
-        )
+            state = "done" if sessions else "open"
+        strip.append({
+            "day_label": day.strftime("%a").upper(),
+            "date_label": day.strftime("%d"),
+            "is_today": day == today,
+            "title": (queued or sessions[0]).title if sessions else "Rest",
+            "extra_count": max(0, len(sessions) - 1),
+            "state": state,
+        })
     return strip
 
 
@@ -633,11 +612,20 @@ def _format_workout_label(value: datetime, now: datetime) -> str:
     return f"{day} at {value.strftime('%I:%M %p').lstrip('0')}"
 
 
-def _build_weight_data() -> dict:
-    logs = list(current_user.logs)
+def _build_weight_data(local_now: datetime | None = None) -> dict:
+    today = effective_date(local_now or user_now(current_user))
+    readings: dict[date, list[float]] = {}
+    for log in current_user.logs:
+        day = effective_date(log.date)
+        if day <= today:
+            readings.setdefault(day, []).append(log.weight)
+
+    # Each logged fit-day has equal weight. Round only after averaging.
+    dates = sorted(readings)
+    daily = [sum(readings[d]) / len(readings[d]) for d in dates]
     latest_delta = None
-    if len(logs) >= 2:
-        latest_delta = round(logs[-1].weight - logs[-2].weight, 1)
+    if len(daily) >= 2:
+        latest_delta = round(daily[-1] - daily[-2], 1)
 
     if latest_delta is None:
         delta_display = "First check-in"
@@ -652,23 +640,14 @@ def _build_weight_data() -> dict:
         delta_display = "No change"
         delta_class = "text-gray-500"
 
-    recent = logs[-7:]
-    trend_avg = round(sum(log.weight for log in recent) / len(recent), 1) if recent else None
-
-    values = [round(log.weight, 1) for log in logs[-WEIGHT_SERIES_LIMIT:]]
-    # Label by fiT-X day (04:30 shift) so a 1 AM weigh-in shows yesterday,
-    # matching the streak and heatmap.
-    labels = [effective_date(log.date).strftime("%d %b") if log.date else "" for log in logs[-WEIGHT_SERIES_LIMIT:]]
-    if len(values) == 1:
-        values = values * 2
-        labels = [labels[0], "Now"]
-    elif not values and current_user.weight is not None:
-        values = [round(current_user.weight, 1)] * 2
-        labels = ["Start", "Now"]
+    start = today - timedelta(days=6)
+    recent = [value for day, value in zip(dates, daily) if day >= start]
+    trend_avg = round(sum(recent) / len(recent), 1) if recent else None
 
     return {
-        "values": values,
-        "labels": labels,
+        "values": [round(value, 1) for value in daily],
+        "labels": [day.strftime("%d %b") for day in dates],
+        "dates": [day.isoformat() for day in dates],
         "trend_avg": trend_avg,
         "delta_display": delta_display,
         "delta_class": delta_class,
@@ -783,7 +762,7 @@ def _build_dashboard_context() -> dict:
     water_segments = min(12, round(water_pct / 100 * 12))
 
     # --- Weight ---
-    weight_data = _build_weight_data()
+    weight_data = _build_weight_data(now)
     streak, streak_week = _logging_streak(list(current_user.logs), current_user)
 
     # --- Workouts ---
@@ -803,15 +782,6 @@ def _build_dashboard_context() -> dict:
         )
         for workout in upcoming_workouts
     }
-
-    weekly_workout_count = db.session.execute(
-        select(func.count(ScheduledWorkout.id)).where(
-            ScheduledWorkout.user_id == current_user.id,
-            ScheduledWorkout.status == "scheduled",
-            ScheduledWorkout.scheduled_for >= now,
-            ScheduledWorkout.scheduled_for < now + timedelta(days=7),
-        )
-    ).scalar_one()
 
     _prune_old_chat_messages(current_user)
     db.session.commit()
@@ -879,6 +849,8 @@ def _build_dashboard_context() -> dict:
         "trend_avg": weight_data["trend_avg"],
         "weight_values": weight_data["values"],
         "weight_labels": weight_data["labels"],
+        "weight_dates": weight_data["dates"],
+        "fit_today": effective_date(now).isoformat(),
         "goal_weight": current_user.target_weight,
         # BMI
         "bmi": bmi_summary["value"],
@@ -896,9 +868,9 @@ def _build_dashboard_context() -> dict:
         "recent_completed": recent_completed,
         "next_workout": next_workout,
         "next_workout_label": _format_workout_label(next_workout.scheduled_for, now) if next_workout else None,
-        "weekly_workout_count": weekly_workout_count,
+        "weekly_workout_count": week_activity["session_count"],
         "recent_log_count": len(current_user.logs),
-        "week_strip": _build_week_strip(now),
+        "week_strip": week_activity["strip"],
         "week_activity": week_activity,
         "weeks_history_labels": weeks_history_labels,
         "weeks_history_minutes": weeks_history_minutes,
@@ -1011,14 +983,60 @@ def coach_message():
     return redirect(url_for("dashboard.dashboard", _anchor="coach"))
 
 
+@dashboard_bp.get("/meals/search")
+@login_required
+@limiter.limit("120 per minute", key_func=lambda: str(current_user.id)) if limiter is not None else (lambda view: view)
+def meals_search():
+    query = request.args.get("q", "").strip()
+    if len(query) > 100:
+        return jsonify(ok=False, error="Use up to 100 characters for food search."), 400
+    return jsonify(ok=True, items=search_items(current_user, query)), 200, {"Cache-Control": "private, no-store"}
+
+
+@dashboard_bp.post("/meals/preview")
+@login_required
+@limiter.limit("10 per minute; 100 per day", key_func=lambda: str(current_user.id)) if limiter is not None else (lambda view: view)
+def meals_preview():
+    text = request.form.get("text", "").strip()
+    if not 1 <= len(text) <= 500:
+        return jsonify(ok=False, error="Describe your meal in 1 to 500 characters."), 400
+    try:
+        items = preview_items(current_user, text)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    return jsonify(ok=True, items=items)
+
+
+@dashboard_bp.post("/meals/confirm")
+@login_required
+@limiter.limit("30 per minute", key_func=lambda: str(current_user.id)) if limiter is not None else (lambda view: view)
+def meals_confirm():
+    try:
+        rows = confirmed_items(request.form.get("items", ""))
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+
+    now = user_now(current_user)
+    meal_type = request.form.get("meal_type") or _default_meal_type(now)
+    if meal_type not in MEAL_TYPE_ORDER:
+        return jsonify(ok=False, error="Choose breakfast, lunch, dinner or snack."), 400
+    resp = _idempotency_redirect(
+        _claim_idempotency_key(current_user, request.form.get("idempotency_key")),
+        "nutrition", "That meal was already logged.", wants_json=True)
+    if resp:
+        return resp
+    notes = []
+    for row in rows:
+        db.session.add(MealEntry(**row, user=current_user, meal_type=meal_type, logged_at=now))
+        notes.extend(update_challenges(current_user, {"kind": "meal", "at": now}))
+    db.session.commit()
+    message = f"Logged {sum(row['calories'] for row in rows)} kcal."
+    return jsonify(ok=True, message=" ".join([message, *notes]))
+
+
 @dashboard_bp.route("/meals/add", methods=["POST"])
 @login_required
 def meals_add():
-    resp = _idempotency_redirect(
-        _claim_idempotency_key(current_user, request.form.get("idempotency_key")),
-        "nutrition", "That meal was already logged.")
-    if resp:
-        return resp
     name = " ".join((request.form.get("name") or "").split())[:60]
     meal_type = request.form.get("meal_type", "meal")
     if meal_type not in MEAL_TYPE_ORDER:
@@ -1033,9 +1051,13 @@ def meals_add():
         calories = protein * 4 + carbs * 4 + fats * 9
 
     if not name or calories <= 0:
-        flash("Give the food a name and its calories (or macros).", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="nutrition"))
+        return action_response("nutrition", "Give the food a name and its calories (or macros).", 400)
 
+    resp = _idempotency_redirect(
+        _claim_idempotency_key(current_user, request.form.get("idempotency_key")),
+        "nutrition", "That meal was already logged.", wants_json=_wants_json())
+    if resp:
+        return resp
     db.session.add(
         MealEntry(
             name=name,
@@ -1049,8 +1071,7 @@ def meals_add():
     )
     challenge_notes = update_challenges(current_user, {"kind": "meal", "at": user_now(current_user)})
     db.session.commit()
-    flash(f"Logged {name} — {calories} kcal." + (" " + " · ".join(challenge_notes) + "." if challenge_notes else ""), "success")
-    return redirect(url_for("dashboard.dashboard", _anchor="nutrition"))
+    return action_response("nutrition", f"Logged {name} — {calories} kcal." + (" " + " · ".join(challenge_notes) + "." if challenge_notes else ""))
 
 
 @dashboard_bp.route("/meals/<int:entry_id>/delete", methods=["POST"])
@@ -1058,31 +1079,29 @@ def meals_add():
 def meals_delete(entry_id: int):
     entry = db.session.get(MealEntry, entry_id)
     if entry is None or entry.user_id != current_user.id:
-        flash("That entry does not exist.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="nutrition"))
+        return action_response("nutrition", "That entry does not exist.", 404)
 
     db.session.delete(entry)
     db.session.commit()
-    return redirect(url_for("dashboard.dashboard", _anchor="nutrition"))
+    return action_response("nutrition", "Meal removed.")
 
 
 @dashboard_bp.route("/water/add", methods=["POST"])
 @login_required
 def water_add():
-    resp = _idempotency_redirect(
-        _claim_idempotency_key(current_user, request.form.get("idempotency_key")),
-        "nutrition", "That water entry was already logged.")
-    if resp:
-        return resp
     amount_ml = _parse_nonnegative_int(request.form.get("amount_ml"), default=0, maximum=5000)
     if amount_ml <= 0:
-        flash("Pick an amount to log.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="nutrition"))
+        return action_response("nutrition", "Pick an amount to log.", 400)
+
+    resp = _idempotency_redirect(
+        _claim_idempotency_key(current_user, request.form.get("idempotency_key")),
+        "nutrition", "That water entry was already logged.", wants_json=_wants_json())
+    if resp:
+        return resp
 
     db.session.add(WaterLog(amount_ml=amount_ml, user=current_user))
     db.session.commit()
-    flash(f"Logged {amount_ml} ml water.", "success")
-    return redirect(url_for("dashboard.dashboard", _anchor="nutrition"))
+    return action_response("nutrition", f"Logged {amount_ml} ml water.")
 
 
 @dashboard_bp.route("/workouts/<int:workout_id>/done", methods=["POST"])
@@ -1090,12 +1109,10 @@ def water_add():
 def workout_done(workout_id: int):
     workout = db.session.get(ScheduledWorkout, workout_id)
     if workout is None or workout.user_id != current_user.id:
-        flash("That workout does not exist.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+        return action_response("workouts", "That workout does not exist.", 404)
     # Double-submit guard: a second click must not double-count challenges.
     if workout.status == "completed":
-        flash("That workout was already marked as done.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+        return action_response("workouts", "That workout was already marked as done.", 409)
 
     workout.status = "completed"
     if workout.scheduled_for > user_now(workout.user) + timedelta(minutes=5):
@@ -1108,12 +1125,10 @@ def workout_done(workout_id: int):
         "calories_burned": workout.calories_burned,
     })
     db.session.commit()
-    flash(
-        f"{workout.title} marked as done — nice work."
+    return action_response(
+        "workouts", f"{workout.title} marked as done — nice work."
         + (" " + " · ".join(challenge_notes) + "." if challenge_notes else ""),
-        "success",
     )
-    return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
 
 
 @dashboard_bp.route("/workouts/<int:workout_id>/delete", methods=["POST"])
@@ -1121,18 +1136,15 @@ def workout_done(workout_id: int):
 def workout_delete(workout_id: int):
     workout = db.session.get(ScheduledWorkout, workout_id)
     if workout is None or workout.user_id != current_user.id:
-        flash("That workout does not exist.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+        return action_response("workouts", "That workout does not exist.", 404)
     # Completed sessions are history and feed challenge contributions; only
     # queued sessions can be removed.
     if workout.status != "scheduled":
-        flash("Completed workouts are part of your history and cannot be deleted.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+        return action_response("workouts", "Completed workouts are part of your history and cannot be deleted.", 400)
     title = workout.title
     db.session.delete(workout)
     db.session.commit()
-    flash(f"Scheduled session {title!r} removed.", "success")
-    return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+    return action_response("workouts", f"Scheduled session {title!r} removed.")
 
 
 @dashboard_bp.route("/workouts/<int:workout_id>/edit", methods=["POST"])
@@ -1140,11 +1152,9 @@ def workout_delete(workout_id: int):
 def workout_edit(workout_id: int):
     workout = db.session.get(ScheduledWorkout, workout_id)
     if workout is None or workout.user_id != current_user.id:
-        flash("That workout does not exist.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+        return action_response("workouts", "That workout does not exist.", 404)
     if workout.status != "scheduled":
-        flash("Completed workouts are part of your history and cannot be edited.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+        return action_response("workouts", "Completed workouts are part of your history and cannot be edited.", 400)
 
     # Only the slot is editable: title/duration/exercises are the plan itself.
     # To change those, the user removes the session and schedules a new one.
@@ -1154,16 +1164,13 @@ def workout_edit(workout_id: int):
             "%Y-%m-%d %H:%M",
         )
     except ValueError:
-        flash("Pick a valid date and time (for example 2026-11-10 at 07:00).", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+        return action_response("workouts", "Pick a valid date and time (for example 2026-11-10 at 07:00).", 400)
     if scheduled_for < user_now(current_user) - timedelta(minutes=5):
-        flash("Sessions must be scheduled for a future time.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+        return action_response("workouts", "Sessions must be scheduled for a future time.", 400)
 
     workout.scheduled_for = scheduled_for
     db.session.commit()
-    flash(f"Session moved to {scheduled_for.strftime('%a %d %b, %H:%M')}.", "success")
-    return redirect(url_for("dashboard.dashboard", _anchor="workouts"))
+    return action_response("workouts", f"Session moved to {scheduled_for.strftime('%a %d %b, %H:%M')}.")
 
 
 REMINDER_WINDOW_MINUTES = 45
@@ -1219,17 +1226,11 @@ def settings_profile():
         user.weight = cleaned["weight"]
         db.session.add(WeightLog(weight=cleaned["weight"], user=user))
 
-    overrides = cleaned["macro_overrides"]
-    if overrides is None:
-        user.macro_protein_override = None
-        user.macro_carbs_override = None
-        user.macro_fats_override = None
-    elif all(v is not None for v in overrides.values()):
-        user.macro_protein_override = overrides["protein"]
-        user.macro_carbs_override = overrides["carbs"]
-        user.macro_fats_override = overrides["fats"]
-    else:
-        return {"ok": False, "errors": ["Set all three macros (protein, carbs, fats) to save the override."]}, 400
+    if "macro_overrides" in cleaned:
+        overrides = cleaned["macro_overrides"] or {}
+        user.macro_protein_override = overrides.get("protein")
+        user.macro_carbs_override = overrides.get("carbs")
+        user.macro_fats_override = overrides.get("fats")
 
     db.session.commit()
     return {"ok": True}

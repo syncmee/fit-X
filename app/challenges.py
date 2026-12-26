@@ -27,11 +27,12 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 
-from flask import Blueprint, flash, redirect, url_for
+from flask import Blueprint, redirect, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import select
 
 from .extensions import db
+from .responses import action_response
 from .models import Badge, Challenge, ChallengeDayLog, User, UserBadge, UserChallenge
 from .timeutil import effective_date, effective_today, user_now
 
@@ -262,8 +263,7 @@ def join(challenge_id: int):
     challenge = db.session.get(Challenge, challenge_id)
     today = user_now(current_user).date()
     if challenge is None or not _joinable(challenge, today) or not challenge_visible_to(challenge, current_user):
-        flash("That challenge isn't open for joining.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="challenges"))
+        return action_response("challenges", "That challenge isn't open for joining.", 400)
     existing = db.session.scalar(
         select(UserChallenge.id).where(
             UserChallenge.user_id == current_user.id,
@@ -271,13 +271,11 @@ def join(challenge_id: int):
         )
     )
     if existing:
-        flash("You already joined this challenge.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="challenges"))
+        return action_response("challenges", "You already joined this challenge.", 400)
 
     db.session.add(UserChallenge(user_id=current_user.id, challenge_id=challenge.id))
     db.session.commit()
-    flash(f"Joined {challenge.title} — every qualifying log now counts.", "success")
-    return redirect(url_for("dashboard.dashboard", _anchor="challenges"))
+    return action_response("challenges", f"Joined {challenge.title} — every qualifying log now counts.")
 
 
 @challenges_bp.route("/<int:challenge_id>/leave", methods=["POST"])
@@ -291,13 +289,11 @@ def leave(challenge_id: int):
         )
     )
     if uc is None:
-        flash("You aren't in that challenge.", "error")
-        return redirect(url_for("dashboard.dashboard", _anchor="challenges"))
+        return action_response("challenges", "You aren't in that challenge.", 400)
     title = uc.challenge.title
     db.session.delete(uc)  # cascades to the participation's day logs
     db.session.commit()
-    flash(f"Left {title} — join again anytime to restart.", "success")
-    return redirect(url_for("dashboard.dashboard", _anchor="challenges"))
+    return action_response("challenges", f"Left {title} — join again anytime to restart.")
 
 
 # ============================================================
