@@ -2,69 +2,57 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>{% block title %}Admin{% endblock %} · fiT-X Admin</title>
 <link rel="icon" href="/static/favicon.ico" sizes="48x48">
 <meta name="robots" content="noindex, nofollow">
+{% include "_pwa.html" %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/app.css?v={{ STATIC_V }}">
-<style>
-  :root {
-    --surface: rgba(255,255,255,0.03);
-    --border: rgba(255,255,255,0.08);
-    --grad: linear-gradient(135deg, #fef08a 0%, #4ade80 100%);
-  }
-  body { background: var(--surface, #0A0A0A); background-color: #0A0A0A; color: #F5F5F5; font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
-  .tracking-tighter-2 { letter-spacing: -0.04em; }
-  .grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-  .grad-bg { background: var(--grad); }
-  .glass { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); }
-</style>
+{% include '_entry_styles.html' %}
+{% include 'admin/_styles.html' %}
 </head>
-<body class="min-h-screen flex">
-
-  <!-- ===================== SIDEBAR ===================== -->
-  <aside class="w-56 flex-shrink-0 bg-bg2 border-r border-white/5 hidden md:flex flex-col sticky top-0 h-screen">
-    <div class="px-5 py-6">
-      <a href="{{ url_for('admin.dashboard') }}" class="text-xl font-black tracking-tighter-2"><span class="grad-text">fiT-X</span> <span>Admin</span></a>
-    </div>
-    <nav class="flex-1 px-3 space-y-1 text-sm">
-      {% set nav = request.endpoint or '' %}
-      <a href="{{ url_for('admin.dashboard') }}" class="block px-3 py-2 rounded-lg {% if nav == 'admin.dashboard' %}bg-white/5 text-white font-semibold{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">Dashboard</a>
-      <a href="{{ url_for('admin.users') }}" class="block px-3 py-2 rounded-lg {% if nav.startswith('admin.users') %}bg-white/5 text-white font-semibold{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">Users</a>
-      <a href="{{ url_for('admin.exercises') }}" class="block px-3 py-2 rounded-lg {% if nav.startswith('admin.exercises') %}bg-white/5 text-white font-semibold{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">Exercises</a>
-      <a href="{{ url_for('admin.foods') }}" class="block px-3 py-2 rounded-lg {% if nav.startswith('admin.foods') %}bg-white/5 text-white font-semibold{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">Foods</a>
-      <a href="{{ url_for('admin.challenges') }}" class="block px-3 py-2 rounded-lg {% if nav.startswith('admin.challenges') %}bg-white/5 text-white font-semibold{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">Challenges</a>
-      <div class="pt-4 mt-4 border-t border-white/5"></div>
-      <a href="{{ url_for('admin.coach_monitor') }}" class="block px-3 py-2 rounded-lg {% if nav == 'admin.coach_monitor' %}bg-white/5 text-white font-semibold{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">Coach monitor</a>
-      <a href="{{ url_for('admin.announce') }}" class="block px-3 py-2 rounded-lg {% if nav == 'admin.announce' %}bg-white/5 text-white font-semibold{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">Announcements</a>
-    </nav>
-    <div class="px-3 pb-6 text-sm">
-      <a href="{{ url_for('dashboard.dashboard') }}" class="block px-3 py-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/5">&larr; Back to app</a>
-    </div>
+{% set sections = [
+  ('dashboard', 'Overview', 'dashboard'), ('users', 'Users', 'user'),
+  ('exercises', 'Exercises', 'exercises'), ('foods', 'Foods', 'foods'),
+  ('challenges', 'Challenges', 'challenge'), ('coach_monitor', 'Coach monitor', 'coach'),
+  ('announce', 'Announcements', 'announce')
+] %}
+{% macro navigation() %}
+  <nav aria-label="Admin sections">
+    {% for endpoint, label, prefix in sections %}
+    <a href="{{ url_for('admin.' ~ endpoint) }}" {% if request.endpoint.startswith('admin.' ~ prefix) %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <a class="exit-admin" href="{{ url_for('dashboard.dashboard') }}">&larr; Back to app</a>
+  </nav>
+{% endmacro %}
+{% macro brand() %}
+  <a class="admin-brand" href="{{ url_for('admin.dashboard') }}"><span class="fit-brand">fiT<span>-X</span></span> Admin</a>
+{% endmacro %}
+<body class="fitx-app admin" data-admin-root="{{ url_for('admin.dashboard') }}">
+  <aside>
+    {{ brand() }}
+    {{ navigation() }}
   </aside>
-
-  <!-- ===================== CONTENT ===================== -->
-  <main class="flex-1 min-w-0">
-    <div class="max-w-5xl mx-auto p-6 lg:p-8 space-y-6">
-
-      <!-- Mobile nav (sidebar is md+) -->
-      <div class="md:hidden flex items-center justify-between glass rounded-xl px-4 py-3">
-        <a href="{{ url_for('admin.dashboard') }}" class="font-black tracking-tighter-2"><span class="grad-text">fiT-X</span> <span>Admin</span></a>
-        <a href="{{ url_for('dashboard.dashboard') }}" class="text-xs text-gray-400">Back to app &rarr;</a>
-      </div>
-
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for category, message in messages %}
-        <div class="glass rounded-lg px-4 py-3 text-xs font-medium {{ 'border-red-400/40 text-red-200' if category == 'error' else 'text-green' }}">{{ message }}</div>
-        {% endfor %}
-      {% endwith %}
-
+  <main>
+    <header class="admin-mobile">
+      {{ brand() }}
+      <details id="adminMenu">
+        <summary>Menu <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 7 5 5 5-5"/></svg></summary>
+        {{ navigation() }}
+      </details>
+    </header>
+    <div class="admin-content space-y-6">
+      <p id="adminError" class="notice error" role="alert" hidden></p>
+      <p id="offlineStatus" role="status" hidden>You’re offline. Reconnect before submitting changes.</p>
+      {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div role="{{ 'alert' if category == 'error' else 'status' }}" class="notice {{ category }}">{{ message }}</div>
+      {% endfor %}
       {% block content %}{% endblock %}
     </div>
   </main>
-
+  <script src="{{ url_for('static', filename='admin.js', v=STATIC_V) }}"></script>
 </body>
 </html>

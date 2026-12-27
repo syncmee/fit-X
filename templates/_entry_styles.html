@@ -1,0 +1,62 @@
+{# Shared controls for account setup, Dashboard and Admin. The app stylesheet supplies touch
+   minimums, focus rings and reduced-motion overrides via .fitx-app. #}
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0a0a0a;
+    --surface: #121212;
+    --raised: #191d1b;
+    --text: #f5f5f5;
+    --muted: #9ca3af;
+    --outline: #718079;
+    --green: #4ade80;
+    --yellow: #fef08a;
+    --error: #ff8585;
+  }
+  body { background: var(--bg); color: var(--text); font: 400 1rem/1.5 Inter, system-ui, sans-serif; }
+  .fit-brand {
+    display: inline-flex;
+    align-items: center;
+    font-size: 1.75rem;
+    line-height: 1.215;
+    font-weight: 800;
+    letter-spacing: -.055em;
+  }
+  .fit-brand span {
+    background: linear-gradient(135deg, var(--yellow), var(--green));
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+  .fitx-app button.fit-primary, .fitx-app a.fit-secondary {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--bg);
+    background: var(--green);
+  }
+  .fitx-app a.fit-secondary, .fit-field { color: var(--text); background: var(--surface); border: 1px solid var(--outline); }
+  .fitx-app :is(.fit-primary,.fit-secondary):disabled:not([aria-busy="true"]) {
+    opacity: 1; color: var(--muted); background: var(--raised); cursor: not-allowed;
+  }
+  .fitx-app .fit-primary[aria-busy="true"] { opacity: 1; }
+  .fit-label { display: block; font-size: .875rem; line-height: 1.43; font-weight: 600; }
+  .fitx-app input.fit-field { min-height: 52px; min-width: 0; }
+  .fit-field { width: 100%; border-radius: 12px; padding: 0 16px; font-size: 1rem; }
+  .fit-field:focus { border-color: var(--green); }
+  .fit-field[aria-invalid="true"] { border-color: var(--error); }
+  .fit-spinner { width: 20px; height: 20px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: fit-spin .7s linear infinite; }
+  @keyframes fit-spin { to { transform: rotate(360deg); } }
+  @media (forced-colors: active) {
+    .fit-brand span { color: CanvasText; }
+    .fit-primary, .fit-secondary { border: 1px solid ButtonText; }
+  }
+</style>

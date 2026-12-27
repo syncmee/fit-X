@@ -2,10 +2,9 @@
 <html lang="en">
 <head>
 <style>html,body{background:#0A0A0A}</style>
-<script>try { if (sessionStorage.getItem('fitxSeen')) document.write('<style>#appLoader{display:none!important}</style>'); } catch(e){}</script>
 <link rel="preload" as="image" href="/static/branding/logo_transparent.png">
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>fiT-X — Dashboard</title>
 <meta name="google-site-verification" content="YvyRv-trMgXgZ_1u2ymNwU7azKwdJRsldf5fVZw1heE" />
 <link rel="icon" href="/static/favicon.ico" sizes="48x48">
@@ -25,7 +24,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/v2/ios-1125x2436.png">
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/v2/ios-750x1334.png">
 <link rel="manifest" href="/static/manifest.json">
-<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});</script>
+{% include "_pwa.html" %}
 <meta name="theme-color" content="#0A0A0A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -52,7 +51,7 @@
     --dim: #6B7280;
     --yellow: #fef08a;
     --green: #4ade80;
-    --grad: linear-gradient(135deg, #fef08a 0%, #4ade80 100%);
+    --grad: var(--green);
     --grad-soft: linear-gradient(135deg, rgba(254,240,138,0.15) 0%, rgba(74,222,128,0.15) 100%);
   }
 
@@ -146,11 +145,8 @@
   #mealModal select { color-scheme: dark; }
   #mealModal form[aria-busy] { pointer-events: none; }
   #chatBody, main { overflow-wrap: anywhere; }
-  #stat-grid > div { min-width: 0; }
-  #stat-grid > div > div:not(.relative) { min-width: 0; }
   .modal-overlay { top: var(--viewport-top, 0px); height: var(--viewport-height, 100dvh); bottom: auto; }
   @media (max-width: 767px) {
-    main > header { padding: 0 12px; height: 64px; }
     main > header > :last-child { gap: 4px; }
     #notifBell, #installAppBtn { align-items: center; justify-content: center; }
     #notifBell svg { margin: auto; }
@@ -166,8 +162,6 @@
     #coachForm > div { padding: .25rem .5rem; }
     #coach-environment { max-height: 25%; overflow-y: auto; }
     #settingsModal .modal-content { max-height: 100% !important; }
-    nav.fixed { padding: 0 2px env(safe-area-inset-bottom); height: calc(64px + env(safe-area-inset-bottom)); }
-    main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
 
   }
   @media (max-width: 359px) {
@@ -204,26 +198,6 @@
     border-radius: 0 2px 2px 0;
   }
 
-  /* Mobile Bottom Nav Links */
-  .mobile-nav-link {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.5rem 0.125rem;
-    border-radius: 0.5rem;
-    color: #9CA3AF;
-    font-size: 0.75rem;
-    font-weight: 500;
-    transition: all 0.2s;
-    flex: 1 0 auto;
-  }
-  @media (hover: hover) and (pointer: fine) { .mobile-nav-link:hover { color: #fff; } }
-  .mobile-nav-link.active {
-    color: #fff;
-    background: rgba(255,255,255,0.05);
-  }
-
   /* iOS auto-zooms any input under 16px on focus — keep the chat input at 16px on phones */
   @media (max-width: 767px) {
     #coachInput { font-size: 16px; }
@@ -238,15 +212,6 @@
   .coach-typing-dots span:nth-child(2) { animation-delay: 0.2s; }
   .coach-typing-dots span:nth-child(3) { animation-delay: 0.4s; }
   @keyframes coachBlink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
-
-  /* Blinking caret while the coach reply is being typed */
-  .coach-caret::after {
-    content: ""; display: inline-block; width: 6px; height: 12px;
-    margin-left: 2px; vertical-align: -1px; background: #4ade80;
-    animation: coachCaret 1s steps(1) infinite;
-  }
-  @keyframes coachCaret { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .coach-caret::after { animation: none; } }
 
   /* Modal & Chatbot Animations */
   .modal-overlay {
@@ -310,11 +275,6 @@
       max-height: calc(100dvh - 108px);
     }
   }
-
-  .chat-launcher {
-    width: 64px; height: 52px; padding-top: 17px; border: 2px solid #101712;
-    color: #102017; font-weight: 750; font-size: 13px;
-  }
   .chat-launcher svg { position: absolute; top: -19px; width: 43px; height: 43px; color: #c7f993; }
   .ask-coach, #chatWindow header { background: linear-gradient(105deg,#19352a,#151818); color: #bafa96; }
   .ask-coach { border: 1px solid #41634c; min-height: 56px; }
@@ -338,10 +298,6 @@
   #chatWindow > .grid { grid-template-rows: minmax(0,1fr); }
   #chatWindow > .grid > div { min-width: 0; }
   #chatBody, .settings-scroll, #foodResults { overscroll-behavior: contain; }
-  #chatBody :is(.grad-bg,.leading-relaxed) { font-size: 16px; line-height: 1.5; white-space: pre-line; }
-  #chatBody .leading-relaxed { background: #202522; color: #e9efeb; }
-  #chatBody .leading-relaxed.text-yellow { color: var(--yellow); }
-  #chatBody .grad-bg.rounded-full { font-size: 13px; }
   #coach-actions button > div:first-child { flex-wrap: wrap; gap: .25rem; }
   #coach-actions button > div:first-child > span:first-child { font-size: 15px; }
   #coachForm > div { border-radius: 18px; padding: .4rem; background: #1a211d; }
@@ -360,10 +316,6 @@
   #foodResults { max-height: min(160px, 25dvh); overflow-y: auto; }
   #mealModal .modal-content { background: #131615; }
   #mealModal { padding: 10px; }
-  .today-summary { padding: 18px 20px; background: linear-gradient(110deg,#203b28,#141916); border: 1px solid #334d3d; border-radius: 18px; }
-  .nav-link.active, .settings-nav.active { background: #243629; color: #bcfa90; font-weight: 650; }
-  .mobile-nav-link { flex: 1 1 0; border-radius: 18px; }
-  .mobile-nav-link.active { background: var(--grad); color: #0a160c; transform: translateY(-7px); box-shadow: 0 0 0 4px var(--bg); font-weight: 650; }
   .settings-scroll { min-width: 0; min-height: 0; overflow-wrap: anywhere; padding-bottom: max(20px,env(safe-area-inset-bottom)); }
   #settingsModal .modal-content { background: #111412; }
   @media (max-width:1023px) {
@@ -376,35 +328,9 @@
       height: var(--viewport-height,100dvh); border-radius: 0; border: 0;
     }
     #chatWindow header { padding-top: max(6px,env(safe-area-inset-top)); }
-    .fitx-app main > header { padding-inline: 12px; height: 64px; }
     #chatBody { padding: 14px; }
-    main > .relative.z-10 { padding: 16px 12px; }
-    main > header { flex-shrink: 0; }
-    #stat-grid { gap: 10px; }
-    #stat-grid > .glass { padding: 12px; }
-    #stat-grid > .glass > .flex { flex-wrap: wrap; gap: 4px; }
-    #stat-grid > .glass > .flex > span:last-child { min-width: 0; }
-    #stat-grid > .glass .font-mono { font-family: Inter,sans-serif; letter-spacing: 0; text-transform: none; }
-    #stat-grid > .glass > .relative { display: none; }
-    #stat-grid > .glass > .flex-1 > .flex { flex-wrap: wrap; }
-    #stat-grid > .glass > .flex-1 > .flex:first-child > span:last-child { display: none; }
-    #stat-grid > .glass > .flex-1 > .flex:nth-child(2) { margin-block: 6px; }
-    #stat-grid > .glass > .flex-1 > div:last-child { font-size: 13px; }
-    .today-summary { padding: 14px; }
-    #todayAction { width: 100%; min-height: 48px; }
-    nav.fixed { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); padding-inline: 0; }
-    .mobile-nav-link[data-view=workouts] { grid-column: 4; }
-    #chatLauncher {
-      width: min(15vw,60px); height: 52px; bottom: calc(8px + env(safe-area-inset-bottom));
-      left: calc(100% * 2.5 / 6); transform: translateX(-50%); border-radius: 18px; font-size: 12px;
-    }
-    #chatLauncher svg { width: 38px; height: 38px; top: -14px; }
-    #chatLauncher span { margin-top: 5px; }
     #chatWindow.active { z-index: 55; }
     #chatWindow:focus { outline: none; }
-  }
-  @media (max-width:359px) {
-    .mobile-nav-link { font-size: 12px; }
   }
   @media (max-height: 540px) {
     #chatWindow .coach-shortcuts { display: none; }
@@ -538,36 +464,22 @@
   }
 
 
-  /* ===================== WORKOUTS REDESIGN ===================== */
-  .workout-hero {
-    background:
-      linear-gradient(to right, rgba(10,10,10,0.95) 0%, rgba(10,10,10,0.6) 60%, rgba(10,10,10,0.3) 100%),
-      url('https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1600&auto=format&fit=crop') center/cover no-repeat;
-    filter: contrast(1.1) brightness(0.9) saturate(0.8);
-  }
-  .workout-card {
-    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  @media (hover: hover) and (pointer: fine) { .workout-card:hover {
-    transform: translateY(-2px);
-    border-color: rgba(74,222,128,0.3);
-  } }
-  .timeline-line {
-    position: absolute;
-    left: 24px;
-    top: 40px;
-    bottom: 0;
-    width: 1px;
-    background: linear-gradient(to bottom, rgba(74,222,128,0.3), transparent);
-  }
-
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
   ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
   ::selection { background: rgba(74,222,128,0.3); color: #fff; }
 </style>
+{% include '_entry_styles.html' %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css',v=STATIC_V) }}">
 </head>
+{% from '_dashboard_icons.html' import symbol %}
+{% set meal_meta = [('breakfast','Breakfast'),('lunch','Lunch'),('dinner','Dinner'),('snack','Snacks')] %}
+{% macro shortcuts() %}
+  {% for action,icon,label in [('weight','scale','Log weight'),('meal','meal','Log meal'),('workout','training','Log workout'),('schedule','calendar','Schedule workout')] %}
+    <button class="coach-action" onclick="quickLog('{{ action }}')">{{ symbol(icon) }} {{ label }}</button>
+  {% endfor %}
+{% endmacro %}
 {% macro robot() -%}
 <svg class="coach-bot" width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden="true">
   <path d="M24 7v7" stroke="currentColor" stroke-width="3"/>
@@ -587,37 +499,6 @@
 {%- endmacro %}
 <body class="fitx-app bg-bg text-white antialiased h-[100dvh] flex flex-col">
 <script type="application/json" id="chart-data">{{ {"today_totals": today_totals, "week_net_labels": week_net_labels, "week_net_values": week_net_values, "week_minutes": week_activity.minutes, "week_minute_labels": week_activity.labels, "weight_values": weight_values, "weight_labels": weight_labels, "weight_dates": weight_dates, "fit_today": fit_today, "goal_weight": goal_weight, "weeks_history_labels": weeks_history_labels, "weeks_history_minutes": weeks_history_minutes} | tojson }}</script>
-<div id="appLoader" style="position:fixed;inset:0;z-index:99999;background:#0A0A0A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding-bottom:10vh">
-  <style>
-    @keyframes appLoaderSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
-    @media (prefers-reduced-motion: reduce) { #appLoaderBar { width: 40% !important; animation: none !important; transform: none !important; } }
-  </style>
-  <img src="/static/branding/logo_transparent.png" alt="fiT-X" width="160" height="160" style="width:160px;height:160px">
-  <div style="width:120px;height:3px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden"><div id="appLoaderBar" style="width:100%;height:100%;border-radius:inherit;background:linear-gradient(135deg,#fef08a,#4ade80);animation:appLoaderSlide 1.1s ease-in-out infinite"></div></div>
-</div>
-<script>
-  (function () {
-    var removeLoader = function () {
-      var loader = document.getElementById('appLoader');
-      if (!loader || loader.dataset.closing) return;
-      loader.dataset.closing = 'true';
-      loader.style.pointerEvents = 'none';
-      try { sessionStorage.setItem('fitxSeen', '1'); } catch (e) {}
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        loader.remove();
-        return;
-      }
-      loader.style.transition = 'opacity 250ms ease';
-      loader.style.opacity = '0';
-      setTimeout(function () { loader.remove(); }, 250);
-    };
-    window.addEventListener('DOMContentLoaded', function () {
-      removeLoader();
-    }, { once: true });
-    setTimeout(removeLoader, 4000);
-  })();
-</script>
-
 <!-- Flash toasts -->
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% if messages %}
@@ -644,32 +525,17 @@
     </div>
 
     <nav class="flex-1 p-3 space-y-1 relative">
-      <a href="#" onclick="switchView('dashboard'); return false;" data-view="dashboard" aria-current="page" class="nav-link active relative">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-        Dashboard
+      {% for view,icon,label in [('dashboard','home','Home'),('nutrition','meal','Meals'),('workouts','training','Train'),('progress','stats','Stats')] %}
+      <a href="#{{ view }}" onclick="switchView('{{ view }}'); return false" data-view="{{ view }}" {% if loop.first %}aria-current="page"{% endif %} class="nav-link relative{{ ' active' if loop.first }}">
+        {{ symbol(icon,18) }} {{ label }}
       </a>
-      <a href="#" onclick="switchView('nutrition'); return false;" data-view="nutrition" class="nav-link relative">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11h18M3 11a2 2 0 0 0 2-2V6a2 2 0 0 1 4 0v3M3 11a2 2 0 0 0 2 2v3a2 2 0 0 0 4 0v-3M19 11V8a3 3 0 0 0-6 0v3"/></svg>
-        Nutrition
-      </a>
-      <a href="#" onclick="switchView('workouts'); return false;" data-view="workouts" class="nav-link relative">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4v16M18 4v16M2 9h4M2 15h4M18 9h4M18 15h4M6 12h12"/></svg>
-        Workouts
-      </a>
-      <a href="#" onclick="switchView('progress'); return false;" data-view="progress" class="nav-link relative">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
-        Progress
-      </a>
-      <a href="#" onclick="switchView('challenges'); return false;" data-view="challenges" class="nav-link relative">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M8.5 13L7 22l5-3 5 3-1.5-9"/></svg>
-        Challenges
-      </a>
+      {% endfor %}
 
       <div class="pt-4 mt-4 border-t border-white/5">
         <div class="px-3 text-xs font-mono uppercase tracking-wider text-gray-600 mb-2">Quick Actions</div>
         <button onclick="openMealModal()" class="w-full mt-1 text-left nav-link">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-          Log Food
+          Log meal
         </button>
         <button onclick="toggleChat()" class="w-full mt-1 text-left nav-link">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
@@ -699,20 +565,15 @@
 
   <!-- ===================== MAIN CONTENT ===================== -->
   <main class="flex-1 flex flex-col min-w-0 overflow-y-auto bg-bg relative pb-20 md:pb-0">
-    <div class="absolute inset-0 grid-bg pointer-events-none opacity-50"></div>
 
     <!-- Top Bar -->
-    <header class="sticky top-0 z-30 h-20 glass-strong border-b border-white/5 flex items-center justify-between px-6 lg:px-8">
+    <header class="topbar">
       <div>
-        <h1 id="viewTitle" class="text-xl font-bold tracking-tighter-2">Dashboard</h1>
-        <p class="text-xs font-mono text-gray-500">{{ now_label }}</p>
+        <h1 id="viewTitle">Today</h1>
+        <p class="subtle">{{ now_label.rsplit(' · ',1)[0] }}</p>
       </div>
 
       <div class="flex items-center gap-4">
-        <div class="hidden md:flex items-center gap-2 text-xs font-mono text-gray-500 glass px-3 py-1.5 rounded-md border border-white/5">
-          <span class="pulse-dot" style="width: 6px; height: 6px;"></span>
-          {{ coach_mode_label }} · Coach active
-        </div>
 
         <button id="installAppBtn" class="hidden md:hidden grad-bg text-black p-2 rounded-md" title="Add fiT-X to your Home Screen">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -746,7 +607,7 @@
 
       </div>
     </header>
-
+    <p id="offlineBanner" role="status" hidden>You’re offline. Reconnect to save changes.</p>
     <aside id="installPopup" class="hidden md:hidden items-center gap-2 px-3 py-1 bg-bg3 border-b border-white/10 text-xs" aria-label="Install fiT-X">
       <span id="installStepsIos" class="hidden">In Safari, tap Share → Add to Home Screen.</span>
       <span id="installStepsGeneric" class="hidden">Open your browser menu → Add to Home screen.</span>
@@ -754,693 +615,18 @@
       <button id="installPopupClose" class="ml-auto text-xl text-gray-400" aria-label="Dismiss install tip">×</button>
     </aside>
 
-    <!-- View Containers -->
-    <div class="relative z-10 p-6 lg:p-8 flex-1">
-
-      <!-- ===================== PILLAR 1: DASHBOARD ===================== -->
-      <div id="view-dashboard" class="view-container space-y-5">
-
-        <!-- Key Stats -->
-        <div id="stat-grid" class="grid grid-cols-2 xl:grid-cols-4 gap-3 items-stretch">
-          <section class="today-summary col-span-full flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-xl font-bold tracking-tight">Today</h2>
-              <p class="text-sm text-gray-200">{{ intake_today }} / {{ calories }} kcal · {{ water_today_l }} / {{ water_goal_l }} L water</p>
-            </div>
-            <button id="todayAction" class="grad-bg text-black rounded-full font-semibold flex items-center justify-between gap-4 px-5" data-action="{{ today_action }}" onclick="takeNextStep(this.dataset.action)">
-              {{ {'workout': "View today’s workout", 'water': 'Log water', 'meal': 'Log a meal', 'review': 'Review progress'}[today_action] }}
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-            </button>
-          </section>
-          <div class="glass rounded-xl p-4 flex items-center gap-4">
-            <div class="relative w-14 h-14 flex-shrink-0">
-              <svg viewBox="0 0 36 36" class="w-full h-full -rotate-90">
-                <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="3"></circle>
-                <circle cx="18" cy="18" r="15.5" fill="none" stroke="url(#ringGrad)" stroke-width="3" stroke-dasharray="97.3" stroke-dashoffset="{{ ring_offset }}" stroke-linecap="round"></circle>
-                <defs>
-                  <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#fef08a" />
-                    <stop offset="100%" stop-color="#4ade80" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <div class="absolute inset-0 flex items-center justify-center">
-                <span class="text-xs font-bold font-mono">{{ intake_pct }}%</span>
-              </div>
-            </div>
-            <div class="flex-1">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-mono uppercase tracking-wider text-gray-500">Today's Intake</span>
-                <span class="text-xs font-mono {% if intake_over %}text-yellow{% else %}text-green{% endif %}">{% if intake_over %}Over{% elif intake_today %}On track{% else %}—{% endif %}</span>
-              </div>
-              <div class="flex items-baseline gap-1.5">
-                <span class="text-2xl font-bold tracking-tighter-2">{{ intake_today }}</span>
-                <span class="text-xs text-gray-500 font-mono">/ {{ calories }}</span>
-              </div>
-              <div class="text-xs font-mono text-gray-600 mt-0.5">{% if intake_today %}{{ intake_remaining }} kcal remaining{% else %}nothing logged yet{% endif %} · {{ activity_level_label }}</div>
-            </div>
-          </div>
-
-          <div class="glass rounded-xl p-4">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-mono uppercase tracking-wider text-gray-500">Weight</span>
-              <span class="text-xs font-mono {{ weight_delta_class }}">{{ weight_delta_display }}</span>
-            </div>
-            <div class="flex items-baseline gap-1.5">
-              <span class="text-3xl font-bold tracking-tighter-2">{{ weight_display }}</span>
-              <span class="text-xs text-gray-500 font-mono">kg</span>
-            </div>
-            <div class="mt-2 flex items-center gap-1 text-xs font-mono text-gray-500">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>{% if trend_avg is not none %}Trend: {{ trend_avg }} kg (7d avg){% else %}No check-ins in 7 days{% endif %}</span>
-            </div>
-          </div>
-
-          <div class="glass rounded-xl p-4">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-mono uppercase tracking-wider text-gray-500">BMI</span>
-              <span class="text-xs font-mono {{ bmi_status_class }}">{{ bmi_status_label }}</span>
-            </div>
-            <div class="flex items-baseline gap-1.5">
-              <span class="text-3xl font-bold tracking-tighter-2">{% if bmi %}{{ bmi }}{% else %}--{% endif %}</span>
-              <span class="text-xs text-gray-500 font-mono">kg/m²</span>
-            </div>
-            <div class="mt-2 h-1.5 bg-white/5 rounded-full overflow-hidden">
-              <div class="h-full grad-bg rounded-full" style="width: {{ [bmi * 2.5, 100] | min }}%"></div>
-            </div>
-            <div class="text-xs font-mono text-gray-600 mt-1.5">{{ bmi_detail }}</div>
-          </div>
-
-          <div class="glass rounded-xl p-4">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-mono uppercase tracking-wider text-gray-500">Streak</span>
-              <span class="text-xs font-mono text-yellow">★</span>
-            </div>
-            <div class="flex items-baseline gap-1.5">
-              <span class="text-3xl font-bold tracking-tighter-2 grad-text">{{ streak }}</span>
-              <span class="text-xs text-gray-500 font-mono">days</span>
-            </div>
-            <div class="mt-2 flex gap-0.5">
-              {% for logged in streak_week %}
-              <span class="flex-1 h-1.5 rounded-sm {% if logged %}grad-bg{% else %}bg-white/10{% endif %}"></span>
-              {% endfor %}
-            </div>
-            <div class="text-xs font-mono text-gray-600 mt-1.5">Log a weight check-in to extend</div>
-          </div>
-        </div>
-
-        <button class="ask-coach w-full flex items-center gap-3 text-left px-4 py-2 rounded-2xl" onclick="toggleChat(true)" aria-controls="chatWindow">
-          {{ robot() }} <span class="text-white font-semibold">Ask fiT-X</span>
-          <svg class="ml-auto" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-        </button>
-        <!-- Charts Row -->
-        <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
-          <div class="lg:col-span-2 glass rounded-2xl p-5">
-            <div id="dashboard-weight-header" class="flex flex-wrap gap-2 items-center justify-between mb-4">
-              <div>
-                <h3 class="text-sm font-semibold text-gray-300">Weight Trend</h3>
-                <p class="text-xs font-mono text-gray-500 mt-0.5">{% if goal_weight is not none %}Target {{ goal_weight }} kg · {% endif %}Daily averages</p>
-              </div>
-              <div class="flex items-center gap-2">
-                <button onclick="setWeightRange('7d', this)" data-range="7d" class="weight-range-btn text-xs font-mono text-gray-400 border border-white/10 px-2 py-1 rounded hover:bg-white/5 transition">7D</button>
-                <button onclick="setWeightRange('14d', this)" data-range="14d" class="weight-range-btn text-xs font-mono text-black grad-bg px-2 py-1 rounded">14D</button>
-                <button onclick="setWeightRange('1m', this)" data-range="1m" class="weight-range-btn text-xs font-mono text-gray-400 border border-white/10 px-2 py-1 rounded hover:bg-white/5 transition">1M</button>
-                <button onclick="setWeightRange('all', this)" data-range="all" class="weight-range-btn text-xs font-mono text-gray-400 border border-white/10 px-2 py-1 rounded hover:bg-white/5 transition">All</button>
-              </div>
-            </div>
-            <div id="chart-weight"></div>
-          </div>
-
-          <div id="today-plan-card" class="lg:col-span-1 glass rounded-2xl p-5 flex flex-col">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-sm font-semibold text-gray-300">Today's Plan</h3>
-              <span class="text-xs font-mono text-gray-500">{{ next_workout.title if next_workout else 'No session' }}</span>
-            </div>
-            <div class="space-y-3 flex-1">
-              {% if next_workout %}
-              <div class="flex items-center gap-3 p-3 bg-white/5 rounded-lg border border-white/5">
-                <div class="w-9 h-9 rounded-md grad-bg flex items-center justify-center flex-shrink-0">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5"><path d="M6 4v16M18 4v16M2 9h4M2 15h4M18 9h4M18 15h4M6 12h12"/></svg>
-                </div>
-                <div class="flex-1 min-w-0">
-                  <div class="text-xs font-medium truncate">{{ next_workout.title }}</div>
-                  <div class="text-xs font-mono text-gray-500">{{ next_workout_label }} · {{ next_workout.duration_minutes }} min</div>
-                </div>
-                <span class="text-xs font-mono text-yellow">Ready</span>
-              </div>
-              <div class="space-y-2 text-xs px-1">
-                <div class="flex justify-between"><span class="text-gray-400">Total sessions this week</span><span class="font-mono text-green">{{ weekly_workout_count }}</span></div>
-                <div class="flex justify-between"><span class="text-gray-400">Sessions done this week</span><span class="font-mono text-green">{{ week_activity.done_count }}</span></div>
-                <div class="flex justify-between"><span class="text-gray-400">Active minutes this week</span><span class="font-mono text-gray-500">{{ week_activity.total_minutes }}</span></div>
-                <div class="flex justify-between"><span class="text-gray-400">Water today</span><span class="font-mono text-blue-400">{{ water_today_l }} / {{ water_goal_l }} L</span></div>
-              </div>
-              {% else %}
-              <div class="flex-1 flex items-center justify-center text-center">
-                <div>
-                  <p class="text-xs text-gray-400 leading-relaxed">Nothing queued yet.<br>Ask the coach to schedule your next session.</p>
-                  <button onclick="toggleChat()" class="mt-3 text-xs font-mono font-semibold grad-bg text-black px-3 py-1.5 rounded-md hover:opacity-90 transition">Plan with fiT-X</button>
-                </div>
-              </div>
-              {% endif %}
-            </div>
-          </div>
-
-          <!-- Real: planned minutes per day this week, any activity type counts -->
-          <div class="lg:col-span-1 glass rounded-2xl p-5">
-            <div id="activity-header" class="flex flex-wrap gap-2 items-center justify-between mb-4">
-              <h3 class="text-sm font-semibold text-gray-300">Weekly Activity</h3>
-              <span class="text-xs font-mono text-green">{{ week_activity.total_minutes }} min</span>
-            </div>
-            <div id="chart-volume"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ===================== PILLAR 2: NUTRITION ===================== -->
-      <div id="view-nutrition" class="view-container hidden space-y-5">
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div class="lg:col-span-1 glass rounded-2xl p-5 flex flex-col">
-            <div class="flex items-center justify-between mb-2">
-              <h3 class="text-sm font-semibold text-gray-300">Macro Distribution</h3>
-              <span class="text-xs font-mono text-gray-500">Today</span>
-            </div>
-            <div class="flex-1 flex items-center justify-center">
-              <div id="chart-nutrition-macros" class="w-full"></div>
-            </div>
-          </div>
-
-          <div class="lg:col-span-2 glass rounded-2xl p-5 flex flex-col">
-            <div id="calorie-header" class="flex flex-wrap gap-2 items-center justify-between mb-4">
-              <div>
-                <h3 class="text-sm font-semibold text-gray-300">Weekly Calorie Net</h3>
-                <p class="text-xs font-mono text-gray-500 mt-0.5">logged intake − {{ calories }} kcal daily target</p>
-              </div>
-              <div class="flex items-center gap-2 text-xs font-mono">
-                <span class="flex items-center gap-1 text-gray-400"><span class="w-2 h-2 rounded-sm bg-green"></span> Deficit</span>
-                <span class="flex items-center gap-1 text-gray-400"><span class="w-2 h-2 rounded-sm bg-yellow"></span> Surplus</span>
-              </div>
-            </div>
-            <div class="flex-1">
-              <div id="chart-calorie-net" class="w-full"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Meal cards: real entries -->
-        {% set meal_meta = [('breakfast', 'Breakfast'), ('lunch', 'Lunch'), ('dinner', 'Dinner'), ('snack', 'Snacks')] %}
-        <div id="meals-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-          {% for meal_type, meal_title in meal_meta %}
-          <div class="glass rounded-2xl p-5 flex flex-col">
-            <div class="flex justify-between items-center mb-4">
-              <h4 class="text-sm font-semibold text-gray-300">{{ meal_title }}</h4>
-              <span class="text-xs font-mono text-gray-500">{{ meal_type_totals.get(meal_type, 0) }} kcal</span>
-            </div>
-            <div class="space-y-3 flex-1 text-xs overflow-y-auto max-h-64">
-              {% for entry in meals_by_type.get(meal_type, []) %}
-              <div class="p-2 bg-white/5 rounded-lg border border-white/5">
-                <div class="flex justify-between items-start gap-2">
-                  <span class="font-medium break-words min-w-0">{{ entry.name }}</span>
-                  <div class="flex items-center gap-1.5 flex-shrink-0">
-                    <span class="text-gray-500 font-mono text-xs">{{ entry.logged_at.strftime('%H:%M') }}</span>
-                    <form method="POST" action="{{ url_for('dashboard.meals_delete', entry_id=entry.id) }}" data-undo>
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <button type="submit" title="Remove" class="text-gray-600 hover:text-red-400 transition leading-none">&times;</button>
-                    </form>
-                  </div>
-                </div>
-                <div class="flex gap-1 mt-1.5 items-center flex-wrap">
-                  {% if entry.protein %}<span class="text-xs font-mono bg-yellow/20 text-yellow px-1.5 py-0.5 rounded">{{ entry.protein }}P</span>{% endif %}
-                  {% if entry.carbs %}<span class="text-xs font-mono bg-green/20 text-green px-1.5 py-0.5 rounded">{{ entry.carbs }}C</span>{% endif %}
-                  {% if entry.fats %}<span class="text-xs font-mono bg-white/10 text-gray-300 px-1.5 py-0.5 rounded">{{ entry.fats }}F</span>{% endif %}
-                  <span class="ml-auto text-xs font-mono bg-blue-400/10 text-blue-300 px-1.5 py-0.5 rounded">{{ entry.calories }} kcal</span>
-                </div>
-              </div>
-              {% else %}
-              <div class="h-full flex items-center justify-center py-4">
-                <span class="text-gray-600 font-mono text-xs">No items logged yet</span>
-              </div>
-              {% endfor %}
-            </div>
-            <button onclick="openMealModal('{{ meal_type }}')" class="mt-3 text-xs font-medium text-gray-400 hover:text-white border border-white/10 hover:border-white/20 rounded-lg py-2 transition flex items-center justify-center gap-2">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> Add Food
-            </button>
-          </div>
-          {% endfor %}
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <!-- Computed from profile: g/kg targets vs today's totals -->
-          <div id="macro-targets-card" class="glass rounded-2xl p-5">
-            <div class="flex justify-between items-center mb-6">
-              <h3 class="text-sm font-semibold text-gray-300">Macro Targets</h3>
-              <span class="text-xs font-mono text-gray-500">vs today</span>
-            </div>
-            <div class="space-y-6">
-              {% set macro_rows = [('Protein', today_totals.protein, macro_targets.protein, 'grad-bg'),
-                                   ('Carbs', today_totals.carbs, macro_targets.carbs, 'bg-green'),
-                                   ('Fats', today_totals.fats, macro_targets.fats, 'bg-yellow')] %}
-              {% for label, have, target, bar_class in macro_rows %}
-              <div>
-                <div class="flex justify-between text-xs mb-2">
-                  <span class="text-gray-400">{{ label }}</span>
-                  <span class="font-mono text-gray-400">{{ have }}g / {{ target }}g</span>
-                </div>
-                <div class="h-2 bg-white/5 rounded-full overflow-hidden">
-                  <div class="h-full {{ bar_class }} rounded-full" style="width: {{ [(have / target * 100) if target else 0, 100] | min }}%"></div>
-                </div>
-              </div>
-              {% endfor %}
-            </div>
-            <p class="text-xs font-mono text-gray-600 mt-6">Protein 2.2/1.8/2.0 g/kg (cut/bulk/maintain) · fats 25% of calories · carbs fill the remaining {{ calories }} kcal target — same math as onboarding.</p>
-          </div>
-
-          <!-- Water: persisted -->
-          <div id="water-card" class="glass rounded-2xl p-5">
-            <div class="flex justify-between items-center mb-6">
-              <h3 class="text-sm font-semibold text-gray-300">Hydration</h3>
-              <span class="text-2xl font-bold tracking-tighter-2 font-mono">{{ water_today_l }}<span class="text-sm text-gray-500">L / {{ water_goal_l }}L</span></span>
-            </div>
-            <div class="grid grid-cols-3 gap-4 mb-4">
-              <form method="POST" action="{{ url_for('dashboard.water_add') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="idempotency_key" value="{{ idempotency_key() }}">
-                <input type="hidden" name="amount_ml" value="250">
-                <button type="submit" class="w-full glass p-3 rounded-lg hover:bg-white/10 active:scale-95 transition text-center border border-white/5">
-                  <div class="text-xl font-bold text-blue-400 mb-1">+1</div>
-                  <div class="text-xs font-mono text-gray-500">250ml</div>
-                </button>
-              </form>
-              <form method="POST" action="{{ url_for('dashboard.water_add') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="idempotency_key" value="{{ idempotency_key() }}">
-                <input type="hidden" name="amount_ml" value="500">
-                <button type="submit" class="w-full glass p-3 rounded-lg hover:bg-white/10 active:scale-95 transition text-center border border-white/5">
-                  <div class="text-xl font-bold text-blue-400 mb-1">+2</div>
-                  <div class="text-xs font-mono text-gray-500">500ml</div>
-                </button>
-              </form>
-              <form method="POST" action="{{ url_for('dashboard.water_add') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="idempotency_key" value="{{ idempotency_key() }}">
-                <input type="hidden" name="amount_ml" value="1000">
-                <button type="submit" class="w-full glass p-3 rounded-lg hover:bg-white/10 active:scale-95 transition text-center border border-white/5">
-                  <div class="text-xl font-bold text-blue-400 mb-1">+4</div>
-                  <div class="text-xs font-mono text-gray-500">1L</div>
-                </button>
-              </form>
-            </div>
-            <div class="flex gap-1 h-2">
-              {% for segment in range(12) %}
-              <span class="flex-1 rounded-sm {% if segment < water_segments %}bg-blue-500/80{% else %}bg-white/10{% endif %}"></span>
-              {% endfor %}
-            </div>
-            <p class="text-xs font-mono text-gray-600 mt-2">{{ water_pct }}% of your {{ water_goal_l }} L goal · or tell the coach "log 500 ml water".</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- ===================== PILLAR 3: WORKOUTS ===================== -->
-      <!-- Activity-agnostic: any session type counts; no gym-only constructs -->
-      <div id="view-workouts" class="view-container hidden space-y-6">
-
-        <!-- Hero Section -->
-        {% if next_workout %}
-        <div class="relative rounded-2xl overflow-hidden glass min-h-[240px] flex flex-col justify-end border border-white/10">
-          <div class="absolute inset-0 workout-hero"></div>
-          <div class="absolute inset-0 bg-gradient-to-t from-bg via-bg/50 to-transparent"></div>
-          
-          <div class="relative z-10 p-6 lg:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div class="flex-1">
-              <div class="flex items-center gap-2 mb-3">
-                <span class="pulse-dot" style="width:6px;height:6px;"></span>
-                <span class="text-xs font-mono uppercase tracking-widest text-green">Up Next</span>
-              </div>
-              <h2 class="text-4xl md:text-5xl font-extrabold tracking-tighter-2 mb-4 leading-none">{{ next_workout.title }}</h2>
-              
-              <div class="flex flex-wrap gap-4 text-sm font-mono text-gray-300 mb-6">
-                <div class="flex items-center gap-2">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                  {{ next_workout_label }}
-                </div>
-                <div class="flex items-center gap-2">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l2 2"/></svg>
-                  {{ next_workout.duration_minutes }} min
-                </div>
-                {% if next_workout.calories_burned %}
-                <div class="flex items-center gap-2 text-yellow" title="Estimated calories burned during this session. Calculated from activity intensity, duration, and your profile; actual burn can vary.">
-                  🔥{{ next_workout.calories_burned }} kcal
-                </div>
-                {% endif %}
-              </div>
-
-              <div class="flex flex-wrap gap-3">
-                <form method="POST" action="{{ url_for('dashboard.workout_done', workout_id=next_workout.id) }}">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button type="submit" class="btn-shine relative inline-flex items-center gap-2 text-sm font-bold text-black grad-bg px-6 py-3 rounded-xl hover:opacity-90 transition shadow-lg shadow-green/20">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                    Start Session
-                  </button>
-                </form>
-                <button onclick="toggleChat()" class="inline-flex items-center gap-2 text-sm font-medium text-white glass px-6 py-3 rounded-xl hover:bg-white/10 transition">
-                  Modify Plan
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-        {% endif %}
-
-        <!-- Weekly Timeline Strip -->
-        <div id="week-strip-header" class="flex items-center justify-between mb-2">
-          <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">This Week</h3>
-          <span class="text-xs font-mono text-gray-500">{% if weekly_workout_count %}Week {{ week_activity.done_count }}/{{ weekly_workout_count }} done{% else %}No sessions this week{% endif %}</span>
-        </div>
-        <div id="week-strip" class="grid grid-cols-4 md:grid-cols-7 gap-2">
-          {% for day in week_strip %}
-          <div class="day-card {% if day.is_today %}grad-border bg-green/5{% else %}glass{% endif %} rounded-xl py-3 px-1 text-center" {% if day.is_today %}aria-current="date"{% endif %} title="{{ day.title or day.day_label }}{% if day.extra_count %} +{{ day.extra_count }}{% endif %}">
-            <div class="text-xs font-mono {% if day.state == 'today' %}text-green{% else %}text-gray-500{% endif %} mb-1">{{ day.day_label }}</div>
-            <div class="text-lg font-bold {% if day.state == 'today' %}text-white{% else %}text-gray-400{% endif %} mb-2">{{ day.date_label }}</div>
-            
-            <div class="flex justify-center mb-2">
-              {% if day.state == 'done' %}
-              <div class="w-6 h-6 rounded-full bg-green/20 text-green flex items-center justify-center">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-              </div>
-              {% elif day.state == 'today' %}
-              <div class="w-6 h-6 rounded-full grad-bg flex items-center justify-center animate-pulse">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="black"><path d="M6 4v16M18 4v16M2 9h4M2 15h4M18 9h4M18 15h4M6 12h12"/></svg>
-              </div>
-              {% else %}
-              <div class="w-6 h-6 rounded-full border border-white/10 flex items-center justify-center text-gray-600 text-xs font-mono">·</div>
-              {% endif %}
-            </div>
-            
-            <div class="text-xs font-mono {% if day.state == 'today' %}text-yellow{% elif day.state == 'planned' %}text-gray-300{% else %}text-gray-600{% endif %}">
-              {% if day.state == 'done' %}Done{% elif day.state == 'today' %}Now{% elif day.state == 'planned' %}Ready{% else %}Rest{% endif %}
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-          <!-- Session Queue (Timeline) -->
-          <div id="session-queue" class="lg:col-span-2 space-y-6">
-            <div class="flex justify-between items-center">
-              <h3 class="text-sm font-semibold text-gray-300">Session Queue</h3>
-              <button onclick="toggleChat()" class="whitespace-nowrap text-xs font-semibold text-black grad-bg px-3 py-1.5 rounded-md hover:opacity-90 transition">Schedule via Coach</button>
-            </div>
-
-            <!-- Timeline Container -->
-            <div class="relative space-y-6 {{ 'pl-10' if upcoming_workouts else '' }}">
-              {% for workout in upcoming_workouts %}
-              <div class="relative group">
-                <!-- Timeline Node -->
-                <div class="absolute -left-10 top-0 w-11 h-11 rounded-full glass-strong border border-green/20 flex items-center justify-center z-10 group-hover:border-green/50 transition-colors">
-                   {% if user_picture %}
-                   <img src="{{ user_picture }}" alt="" class="w-full h-full rounded-full object-cover">
-                   {% else %}
-                   <span class="text-xs font-mono text-green font-bold">{{ user_initials }}</span>
-                   {% endif %}
-                   <!-- Connector -->
-                   {% if not loop.last %}<div class="absolute top-full left-1/2 w-px h-[calc(100%+1.5rem)] bg-white/5 -translate-x-1/2"></div>{% endif %}
-                </div>
-
-                <!-- Card -->
-                <div class="bg-bg2/80 backdrop-blur-sm rounded-xl border border-white/10 overflow-hidden hover:border-white/20 transition-all group-hover:translate-x-1 duration-300">
-                  <div class="p-4">
-                    <div class="flex flex-col sm:flex-row items-start justify-between gap-4">
-                      <div class="min-w-0 max-w-full flex-1">
-                        <div class="flex items-center gap-2 mb-1">
-                          <span class="text-xs font-mono uppercase tracking-wider text-green bg-green/10 px-2 py-0.5 rounded border border-green/20">Upcoming</span>
-                          <span class="text-xs font-mono text-gray-500">{{ workout.scheduled_for.strftime('%I:%M %p').lstrip('0') }}</span>
-                        </div>
-                        <h4 class="text-base font-bold text-white mb-1 truncate">{{ workout.title }}</h4>
-                        <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-400 font-mono">
-                          <span class="whitespace-nowrap">{{ workout.duration_minutes }} min</span>
-                          <span class="whitespace-nowrap">{{ workout.scheduled_for.strftime('%b %d') }}</span>
-                          {% if workout.calories_burned %}
-                          <span class="inline-flex items-center gap-1 whitespace-nowrap text-yellow" title="Estimated calories burned during this session. Calculated from activity intensity, duration, and your profile; actual burn can vary.">
-                            🔥{{ workout.calories_burned }} kcal
-                          </span>
-                          {% endif %}
-                        </div>
-                      </div>
-                      
-                      <div class="flex flex-col items-end gap-1.5 shrink-0">
-                        <div class="flex items-center gap-1.5">
-                          <button type="button" onclick="document.getElementById('edit-session-{{ workout.id }}').classList.toggle('hidden')" class="text-xs font-mono font-bold text-gray-400 border border-white/10 hover:text-white hover:border-white/30 px-3 py-1.5 rounded-lg transition-all">
-                            EDIT
-                          </button>
-                          <form method="POST" action="{{ url_for('dashboard.workout_done', workout_id=workout.id) }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="text-xs font-mono font-bold text-black grad-bg px-3 py-1.5 rounded-lg hover:opacity-90 transition-all">
-                              MARK DONE
-                            </button>
-                          </form>
-                        </div>
-                      </div>
-                    </div>
-
-                      <div id="edit-session-{{ workout.id }}" class="hidden mt-3 w-full sm:w-72 sm:ml-auto glass rounded-xl border border-white/10 p-3" style="color-scheme: dark;">
-                        <form method="POST" action="{{ url_for('dashboard.workout_edit', workout_id=workout.id) }}" class="space-y-2">
-                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                          <div class="text-xs font-mono uppercase tracking-wider text-gray-500">Move session</div>
-                          <div class="grid grid-cols-1 gap-2">
-                            <input aria-label="Date" type="date" name="date" value="{{ workout.scheduled_for.strftime('%Y-%m-%d') }}" required
-                                   class="w-full bg-bg3 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-white/30">
-                            <input aria-label="Time" type="time" name="time" value="{{ workout.scheduled_for.strftime('%H:%M') }}" required
-                                   class="w-full bg-bg3 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-white/30">
-                          </div>
-                          <div class="flex justify-end">
-                            <button type="submit" class="grad-bg text-black text-xs font-mono font-bold px-3 py-1.5 rounded-lg hover:opacity-90 transition">
-                              SAVE
-                            </button>
-                          </div>
-                        </form>
-                        <form method="POST" action="{{ url_for('dashboard.workout_delete', workout_id=workout.id) }}"
-                              class="mt-2 pt-2 border-t border-white/5"
-                              data-undo>
-                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                          <button type="submit" class="text-xs font-mono text-gray-500 hover:text-red-400 transition">
-                            Remove session
-                          </button>
-                        </form>
-                      </div>
-
-                    {% set session_plan = upcoming_plans.get(workout.id) %}
-                    {% if session_plan %}
-                    <details class="mt-3 border-t border-white/5 pt-2">
-                      <summary class="cursor-pointer select-none list-none flex items-center justify-between text-xs font-mono uppercase tracking-wider text-gray-500 hover:text-green transition">
-                        <span class="flex items-center gap-1.5">
-                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>
-                          View {{ session_plan.blocks|length }} blocks
-                        </span>
-                        <span class="text-gray-600">▾</span>
-                      </summary>
-                      <div class="mt-3 space-y-2">
-                        {% for block in session_plan.blocks %}
-                        <div class="bg-black/20 rounded-lg p-3 border border-white/5">
-                          <div class="text-xs font-mono uppercase text-green mb-2">{{ block.block }}</div>
-                          {% for exercise in block.exercises %}
-                          <div class="flex gap-2 items-center mb-2">
-                            <div class="text-xs text-gray-300 leading-tight">
-                              <span class="font-semibold text-white">{{ exercise.name }}</span>
-                              <span class="block text-gray-500 text-xs">{{ exercise.dose }}</span>
-                            </div>
-                          </div>
-                          {% endfor %}
-                        </div>
-                        {% endfor %}
-                      </div>
-                    </details>
-                    {% endif %}
-                  </div>
-                </div>
-              </div>
-              {% endfor %}
-
-              {% if not upcoming_workouts %}
-              <div class="rounded-xl border border-dashed border-white/10 bg-black/20 p-10 text-center">
-                <div class="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-4">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-gray-500"><path d="M6 4v16M18 4v16M2 9h4M2 15h4M18 9h4M18 15h4M6 12h12"/></svg>
-                </div>
-                <h5 class="text-sm font-bold text-white mb-2">Queue Empty</h5>
-                <p class="text-xs text-gray-400 mb-4 max-w-xs mx-auto">Tell the coach what you're doing — "Schedule yoga tomorrow at 7 am for 60 min".</p>
-                <button onclick="toggleChat()" class="rounded-xl grad-bg text-black px-4 py-2 text-xs font-bold hover:opacity-90 transition">Create a session</button>
-              </div>
-              {% endif %}
-            </div>
-
-            <!-- Recent History -->
-            {% if recent_completed %}
-            <div class="mt-8">
-              <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                History <span class="w-1 h-1 rounded-full bg-white/10"></span> <span class="text-gray-600 normal-case">last 5</span>
-              </h4>
-              <div class="glass rounded-xl p-1">
-                {% for workout in recent_completed %}
-                <div class="flex flex-col gap-2 text-xs p-3 {% if not loop.last %}border-b border-white/5{% endif %} hover:bg-white/5 transition rounded-lg sm:flex-row sm:items-center sm:justify-between">
-                  <span class="min-w-0 font-medium truncate">{{ workout.title }}</span>
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-500 font-mono text-xs sm:justify-end">
-                    <span class="whitespace-nowrap">{{ workout.scheduled_for.strftime('%b %d') }}</span>
-                    <span class="whitespace-nowrap">{{ workout.duration_minutes }}m</span>
-                    {% if workout.calories_burned %}
-                    <span class="inline-flex items-center gap-1 whitespace-nowrap text-yellow" title="Estimated calories burned during this session. Calculated from activity intensity, duration, and your profile; actual burn can vary.">
-                      🔥{{ workout.calories_burned }} kcal
-                    </span>
-                    {% endif %}
-                    <span class="text-green">✓</span>
-                  </div>
-                </div>
-                {% endfor %}
-              </div>
-            </div>
-            {% endif %}
-          </div>
-
-          <!-- Sidebar Stats -->
-          <div id="workout-week-stats" class="space-y-6">
-            <!-- Weekly Goal Ring -->
-            <div class="glass rounded-2xl p-6 text-center flex flex-col items-center justify-center">
-              <div class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-4">Weekly Goal</div>
-              <div class="relative w-32 h-32 mb-4">
-                <svg viewBox="0 0 36 36" class="w-full h-full -rotate-90">
-                  <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="2.5"></circle>
-                  <!-- Calculate circumference ~97.3, use week progress -->
-                  <circle cx="18" cy="18" r="15.5" fill="none" stroke="url(#weekRingGrad)" stroke-width="2.5" 
-                          stroke-dasharray="97.3" 
-                          stroke-dashoffset="{{ 97.3 * (1 - week_activity.done_count / weekly_workout_count) if weekly_workout_count else 97.3 }}"
-                          stroke-linecap="round"></circle>
-                  <defs>
-                    <linearGradient id="weekRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stop-color="#fef08a" />
-                      <stop offset="100%" stop-color="#4ade80" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <div class="absolute inset-0 flex flex-col items-center justify-center">
-                  <span class="text-2xl font-bold tracking-tighter-2">{{ week_activity.done_count }}</span>
-                  <span class="text-xs font-mono text-gray-500">{% if weekly_workout_count %}/ {{ weekly_workout_count }}{% else %}No sessions{% endif %}</span>
-                </div>
-              </div>
-              <div class="text-xs text-gray-400">Sessions completed</div>
-            </div>
-
-            <!-- Stats Grid -->
-            <div class="grid grid-cols-2 gap-3">
-              <div class="glass rounded-xl p-4">
-                <div class="text-xs font-mono text-gray-500 mb-1">TOTAL MIN</div>
-                <div class="text-xl font-bold">{{ week_activity.total_minutes }}</div>
-              </div>
-              <div class="glass rounded-xl p-4">
-                <div class="text-xs font-mono text-gray-500 mb-1">CALORIES BURNED</div>
-                <div class="text-xl font-bold text-green" title="Estimated calories burned across completed sessions this week. Calculated from activity intensity, duration, and your profile; actual burn can vary.">🔥{{ week_activity.total_burned or 0 }} kcal</div>
-              </div>
-              <div class="glass rounded-xl p-4 col-span-2">
-                <div class="text-xs font-mono text-gray-500 mb-1">AVG SESSION</div>
-                <div class="text-xl font-bold">{{ week_activity.avg_duration }} <span class="text-xs font-normal text-gray-400">min</span></div>
-              </div>
-            </div>
-
-            <!-- Coach Tip -->
-            <div class="glass-strong rounded-xl p-5 grad-border relative overflow-hidden">
-              <div class="absolute top-0 right-0 w-24 h-24 bg-green/5 rounded-full blur-3xl"></div>
-              <div class="relative">
-                <div class="flex items-center gap-2 mb-3">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>
-                  <span class="text-xs font-bold text-white">Coach Tip</span>
-                </div>
-                <p class="text-xs text-gray-400 leading-relaxed">
-                  Every activity counts equally. Consistency beats intensity — log what you do, and the AI adjusts the plan.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ===================== PILLAR 4: PROGRESS ===================== -->
-      <div id="view-progress" class="view-container hidden space-y-5">
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-          <div class="lg:col-span-2 glass rounded-2xl p-5">
-            <div id="progress-weight-header" class="flex flex-wrap gap-2 items-center justify-between mb-4">
-              <div>
-                <h3 class="text-sm font-semibold text-gray-300">Weight Trend</h3>
-                <p class="text-xs font-mono text-gray-500 mt-0.5">{% if goal_weight is not none %}Target {{ goal_weight }} kg{% else %}Set a target weight in onboarding{% endif %} · All daily averages</p>
-              </div>
-              <div class="text-right">
-                <span class="text-xs font-mono text-gray-500">Goal progress</span>
-                <div class="text-sm font-mono font-bold text-green">{{ goal_progress }}%</div>
-              </div>
-            </div>
-            <div id="chart-extended-weight"></div>
-          </div>
-
-          <div class="lg:col-span-1 glass rounded-2xl p-5">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-sm font-semibold text-gray-300">Body Measurements</h3>
-              <span class="text-xs font-mono text-gray-500">coming soon</span>
-            </div>
-            <div class="h-full flex items-center justify-center py-10 text-center">
-              <div>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-600 mx-auto mb-3"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
-                <p class="text-xs text-gray-500 leading-relaxed">Measurement logging (waist, chest, arms, body fat) is on the roadmap.<br>Weight and BMI already track automatically.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-          <div class="lg:col-span-2 glass rounded-2xl p-5">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-sm font-semibold text-gray-300">Weekly Active Minutes</h3>
-              <span class="text-xs font-mono text-gray-500">completed sessions · last 8 weeks</span>
-            </div>
-            <div id="chart-weekly-minutes"></div>
-          </div>
-
-          <div id="adherence-card" class="lg:col-span-1 glass rounded-2xl p-5">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-sm font-semibold text-gray-300">Adherence Heatmap</h3>
-              <span class="text-xs font-mono text-gray-500">Last 12 Weeks</span>
-            </div>
-            {% if heatmap_levels | sum %}
-            <div class="grid grid-cols-12 gap-1.5 w-full max-w-xs mx-auto">
-              {% for level in heatmap_levels %}
-              <span class="w-full aspect-square rounded-sm transition-all hover:scale-110 {{ heatmap_colors[level] }}"></span>
-              {% endfor %}
-            </div>
-            <div class="flex items-center justify-end gap-2 mt-4 text-xs font-mono text-gray-500">
-              <span>Less</span>
-              <div class="w-3 h-3 rounded-sm bg-white/5"></div>
-              <div class="w-3 h-3 rounded-sm bg-yellow/30"></div>
-              <div class="w-3 h-3 rounded-sm bg-green/50"></div>
-              <div class="w-3 h-3 rounded-sm bg-green"></div>
-              <span>More</span>
-            </div>
-            <p class="text-xs font-mono text-gray-600 mt-3">Green = weight check-in · yellow = meals logged that day.</p>
-            {% else %}
-            <button class="text-green text-sm" onclick="openMealModal()">Log a meal to start tracking</button>
-            {% endif %}
-          </div>
-        </div>
-      </div>
-
+    <div class="screen-content">
+      {% include '_dashboard_views.html' %}
       <!-- ===================== PILLAR 5: CHALLENGES ===================== -->
       <div id="view-challenges" class="view-container hidden space-y-5">
-
+        <button class="text-action" onclick="switchView('dashboard')">← Back to Today</button>
         {% if challenges.badges %}
         <div class="glass rounded-2xl p-5">
           <h3 class="text-sm font-semibold text-gray-300 mb-3">Badges earned · {{ challenges.badges | length }}</h3>
           <div class="flex flex-wrap gap-3">
             {% for ub in challenges.badges %}
             <div class="glass rounded-xl px-4 py-3 flex items-center gap-3" title="{{ ub.badge.description or '' }}">
-              <span class="text-2xl">{{ ub.badge.icon }}</span>
+              <span class="text-2xl">{{ symbol('award') }}</span>
               <div>
                 <div class="text-sm font-bold">{{ ub.badge.name }}</div>
                 <div class="text-xs font-mono text-gray-500">{{ ub.awarded_at.strftime('%b %d, %Y') if ub.awarded_at }}</div>
@@ -1457,7 +643,7 @@
           <div class="glass rounded-2xl p-5 space-y-3">
             <div class="flex items-start justify-between gap-3">
               <div>
-                <div class="font-bold">{{ uc.challenge.title }} {% if uc.challenge.badge %}{{ uc.challenge.badge.icon }}{% endif %}</div>
+                <div class="font-bold">{{ uc.challenge.title }} {% if uc.challenge.badge %}{{ symbol('award') }}{% endif %}</div>
                 <div class="text-xs text-gray-500">{{ uc.challenge.description }}</div>
               </div>
               {% if pv.done %}<span class="text-xs font-mono uppercase text-green">done</span>{% endif %}
@@ -1486,7 +672,7 @@
             {% if c.banner_url %}<img src="{{ c.banner_url }}" alt="" class="w-full h-28 object-cover">{% endif %}
             <div class="p-5 space-y-3 flex-1 flex flex-col">
               <div>
-                <div class="font-bold">{{ c.title }} {% if c.badge %}<span title="Earns: {{ c.badge.name }}">{{ c.badge.icon }}</span>{% endif %}</div>
+                <div class="font-bold">{{ c.title }} {% if c.badge %}<span title="Earns: {{ c.badge.name }}">{{ symbol('award') }}</span>{% endif %}</div>
                 <div class="text-xs text-gray-500">{{ c.description }}</div>
               </div>
               <div class="text-xs font-mono uppercase tracking-wider text-gray-600">
@@ -1510,7 +696,7 @@
           {% for uc, pv in challenges.finished %}
           <div class="glass rounded-2xl p-5 space-y-2 {{ 'border-green/30' if uc.status == 'completed' }}">
             <div class="flex items-center justify-between">
-              <div class="font-bold">{{ uc.challenge.title }} {% if uc.challenge.badge and uc.status == 'completed' %}{{ uc.challenge.badge.icon }}{% endif %}</div>
+              <div class="font-bold">{{ uc.challenge.title }} {% if uc.challenge.badge and uc.status == 'completed' %}{{ symbol('award') }}{% endif %}</div>
               <span class="text-xs font-mono uppercase {{ 'text-green' if uc.status == 'completed' else 'text-red-400' }}">{{ uc.status }}</span>
             </div>
             <div class="text-xs text-gray-500 font-mono">
@@ -1527,35 +713,30 @@
   </main>
 </div>
 
-<!-- ===================== MOBILE BOTTOM NAV ===================== -->
-<nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 glass-strong border-t border-white/5 flex items-center justify-around px-2">
-  <button onclick="switchView('dashboard')" data-view="dashboard" aria-current="page" class="mobile-nav-link active">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-    Home
-  </button>
-  <button onclick="switchView('nutrition')" data-view="nutrition" aria-label="Nutrition" class="mobile-nav-link">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11h18M3 11a2 2 0 0 0 2-2V6a2 2 0 0 1 4 0v3M3 11a2 2 0 0 0 2 2v3a2 2 0 0 0 4 0v-3M19 11V8a3 3 0 0 0-6 0v3"/></svg>
-    Meals
-  </button>
-  <button onclick="switchView('workouts')" data-view="workouts" aria-label="Workouts" class="mobile-nav-link">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4v16M18 4v16M2 9h4M2 15h4M18 9h4M18 15h4M6 12h12"/></svg>
-    Train
-  </button>
-  <button onclick="switchView('progress')" data-view="progress" aria-label="Progress" class="mobile-nav-link">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
-    Stats
-  </button>
-  <button onclick="switchView('challenges')" data-view="challenges" aria-label="Challenges" class="mobile-nav-link">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M8.5 13L7 22l5-3 5 3-1.5-9"/></svg>
-    Quests
-  </button>
+<nav id="mobileDock" aria-label="Main navigation">
+  {% for view,icon,label in [('dashboard','home','Home'),('nutrition','meal','Meals'),('coach','','Coach'),('workouts','training','Train'),('progress','stats','Stats')] %}
+  {% if view == 'coach' %}
+    <button id="chatLauncher" aria-label="Open coach" aria-controls="chatWindow" aria-expanded="false" onclick="toggleChat(false)">
+      {{ robot() }} <span>Coach</span>
+    </button>
+  {% else %}
+    <button onclick="switchView('{{ view }}')" data-view="{{ view }}" class="mobile-nav-link{{ ' active' if loop.first }}" {% if loop.first %}aria-current="page"{% endif %}>
+      {{ symbol(icon,22) }}{{ label }}
+    </button>
+  {% endif %}
+  {% endfor %}
 </nav>
 
-<!-- ===================== FLOATING AI COACH CONSOLE ===================== -->
-<button id="chatLauncher" aria-label="Open coach" aria-controls="chatWindow" aria-expanded="false" onclick="toggleChat()" class="chat-launcher fixed bottom-24 right-3 md:bottom-6 md:right-6 z-50 rounded-full grad-bg flex flex-col items-center justify-center shadow-2xl">
-  {{ robot() }} <span>Coach</span>
-</button>
-
+<dialog id="quickLog" aria-labelledby="quickTitle">
+  <form id="quickForm">
+    <div class="between"><h2 id="quickTitle"></h2><button type="button" class="icon-action" onclick="this.closest('dialog').close()" aria-label="Close">{{ symbol('close') }}</button></div>
+    <label for="quickInput" id="quickLabel" class="fit-label"></label>
+    <input id="quickInput" class="fit-field" required maxlength="300" autocomplete="off" autofocus>
+    <p class="subtle" id="quickHelp"></p>
+    <p id="quickError" role="alert"></p>
+    <button type="submit" class="fit-primary" id="quickSubmit">Save</button>
+  </form>
+</dialog>
 <div id="chatWindow" role="dialog" aria-label="fiT-X coach" tabindex="-1" class="chat-window fixed bottom-20 right-1.5 md:bottom-6 md:right-6 z-50 glass-strong rounded-2xl flex flex-col overflow-hidden shadow-2xl">
   <header class="flex items-center justify-between px-3 py-2 border-b border-white/10">
     <div class="flex gap-2 items-center font-semibold"><span class="text-green">{{ robot() }}</span> fiT-X coach</div>
@@ -1568,34 +749,15 @@
   <div class="flex-1 grid grid-cols-1 lg:grid-cols-5 overflow-hidden">
     <div class="col-span-1 lg:col-span-3 flex flex-col border-r border-white/5 min-h-0">
       <div id="chatBody" role="log" aria-label="Conversation" class="flex-1 p-6 space-y-5 overflow-y-auto min-h-0">
+        <div class="coach-intro">
+          {{ robot() }}
+          <h2>How can I help?</h2>
+          <p>Try “I had two eggs and toast” or “Plan a 30-minute run tomorrow.”</p>
+        </div>
         {% for message in chat_messages %}
-          {% if message.role == 'user' %}
-        <div class="flex gap-2.5 justify-end">
-          <div class="max-w-[80%]">
-            <div class="text-right text-xs font-mono text-gray-500 mb-1"><span>{{ message.created_at.strftime('%I:%M %p').lstrip('0') }}</span> · You</div>
-            <div class="grad-bg text-black rounded-lg rounded-tr-sm px-3 py-2.5 text-xs font-medium">{{ message.content }}</div>
-          </div>
-        </div>
-          {% else %}
-        <div class="flex gap-2.5">
-          <div class="w-7 h-7 rounded-full grad-bg flex items-center justify-center flex-shrink-0 mt-1">
-            <span class="font-mono font-bold text-black text-xs">X</span>
-          </div>
-          <div class="flex-1">
-            <div class="text-xs font-mono text-gray-500 mb-1"><span>{{ message.created_at.strftime('%I:%M %p').lstrip('0') }}</span> · {{ coach_mode_label }}</div>
-            <div class="bg-white/5 rounded-lg rounded-tl-sm px-3 py-2.5 text-xs text-gray-200 leading-relaxed">{{ message.content }}</div>
-          </div>
-        </div>
-          {% endif %}
-        {% else %}
-        <div class="flex gap-2.5">
-          <div class="w-7 h-7 rounded-full grad-bg flex items-center justify-center flex-shrink-0 mt-1">
-            <span class="font-mono font-bold text-black text-xs">X</span>
-          </div>
-          <div class="flex-1">
-            <div class="text-xs font-mono text-gray-500 mb-1">{{ coach_mode_label }}</div>
-            <div class="bg-white/5 rounded-lg rounded-tl-sm px-3 py-2.5 text-xs text-gray-200 leading-relaxed">What would you like to track today? Try “I had two eggs and toast” or “Plan a 30-minute run tomorrow.”</div>
-          </div>
+        <div class="{{ 'outgoing' if message.role == 'user' else 'incoming' }}">
+          <div class="subtle">{{ 'You' if message.role == 'user' else 'fiT-X' }} · {{ message.created_at.strftime('%I:%M %p').lstrip('0') }}</div>
+          <div>{{ message.content }}</div>
         </div>
         {% endfor %}
       </div>
@@ -1611,11 +773,7 @@
       </div>
       {% endif %}
       </div>
-      <div class="coach-shortcuts lg:hidden">
-        {% for label in ['Weight', 'Meal', 'Workout', 'Water'] %}
-        <button class="coach-action" data-prompt="{{ 'Log 250 ml water' if loop.last else coach_examples[loop.index0] }}">{{ label }}</button>
-        {% endfor %}
-      </div>
+      <div class="coach-shortcuts lg:hidden">{{ shortcuts() }}</div>
       <form id="coachForm" action="{{ url_for('dashboard.coach_message') }}" method="POST" class="p-4 border-t border-white/5 bg-black/30">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="idempotency_key" value="{{ idempotency_key() }}">
@@ -1629,37 +787,7 @@
     </div>
 
     <div id="coach-actions" class="col-span-2 p-6 bg-black/20 overflow-y-auto hidden lg:block">
-      <div class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-3">Coach actions</div>
-      <div class="space-y-2">
-        <button data-prompt="{{ coach_examples[0] }}" class="coach-action w-full text-left bg-white/5 hover:bg-white/10 border border-white/5 rounded-lg p-3 transition group">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium">Log weight</span>
-            <span class="text-xs font-mono text-gray-600 group-hover:text-green transition">kg</span>
-          </div>
-          <div class="text-xs text-gray-500 font-mono mt-0.5">{% if user.weight is not none %}last: {{ '%.1f'|format(user.weight) }} kg{% else %}natural language{% endif %}</div>
-        </button>
-        <button data-prompt="{{ coach_examples[1] }}" class="coach-action w-full text-left bg-white/5 hover:bg-white/10 border border-white/5 rounded-lg p-3 transition group">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium">Log food</span>
-            <span class="text-xs font-mono text-gray-600 group-hover:text-green transition">kcal + macros</span>
-          </div>
-          <div class="text-xs text-gray-500 font-mono mt-0.5">today: {{ intake_today }} kcal</div>
-        </button>
-        <button data-prompt="Log 250 ml water" class="coach-action w-full text-left bg-white/5 hover:bg-white/10 border border-white/5 rounded-lg p-3 transition group">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium">Log water</span>
-            <span class="text-xs font-mono text-gray-600 group-hover:text-green transition">ml</span>
-          </div>
-          <div class="text-xs text-gray-500 font-mono mt-0.5">today: {{ water_today_l }} L</div>
-        </button>
-        <button data-prompt="{{ coach_examples[2] }}" class="coach-action w-full text-left bg-white/5 hover:bg-white/10 border border-white/5 rounded-lg p-3 transition group">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium">Schedule session</span>
-            <span class="text-xs font-mono text-gray-600 group-hover:text-green transition">any activity</span>
-          </div>
-          <div class="text-xs text-gray-500 font-mono mt-0.5">{{ weekly_workout_count }} total sessions this week</div>
-        </button>
-      </div>
+      <div class="space-y-2">{{ shortcuts() }}</div>
       <div class="mt-6 pt-6 border-t border-white/5">
         <div class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-3">Today's plan</div>
         <div class="space-y-2 text-xs">
@@ -1694,7 +822,7 @@
                     placeholder="Example: 2 eggs and a banana" class="input-field w-full p-3 rounded-xl"></textarea>
           {{ mic('voiceMeal') }}
         </div>
-        <button type="submit" class="w-full grad-bg text-black rounded-lg font-semibold text-sm">Preview meal</button>
+        <button type="submit" class="fit-primary">Preview meal</button>
       </form>
       <div class="grid grid-cols-3 gap-1 text-sm border-b border-white/10 my-2">
         <button type="button" id="recentMeals" class="text-green">Recent meals</button>
@@ -1710,7 +838,7 @@
       <p class="text-sm text-gray-400">Review estimates. If you edit a portion, update its calories and macros too.</p>
       <div id="mealItems" class="space-y-3"></div>
       <p id="mealTotal" class="text-green text-sm font-mono"></p>
-      <button type="submit" class="w-full grad-bg text-black rounded-lg font-semibold text-sm">Confirm and save</button>
+      <button type="submit" class="fit-primary">Confirm and save</button>
     </form>
     <template id="mealRow">
       <fieldset class="bg-white/5 p-3 rounded-xl grid grid-cols-6 gap-2 text-xs text-gray-300">
@@ -1777,6 +905,7 @@
     </button>
     <div class="w-full md:w-56 border-b md:border-b-0 md:border-r border-white/5 p-4 flex-shrink-0">
       <div class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-4 px-2">Settings</div>
+      {% if user.is_admin %}<a class="admin-entry" href="{{ url_for('admin.dashboard') }}">Admin {{ symbol('next',15) }}</a>{% endif %}
       <div class="settings-tabs flex flex-row md:flex-col gap-1 relative">
         <button onclick="switchSettingsTab('biometrics')" aria-current="true" class="settings-nav active flex-shrink-0" data-tab="biometrics">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
@@ -2056,7 +1185,6 @@
     switchView(action === 'workout' ? 'workouts' : 'progress');
   }
 
-  // ============= View Controller =============
   function switchView(viewName) {
     document.querySelectorAll('.view-container').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('.nav-link[data-view], .mobile-nav-link[data-view]').forEach(el => { el.classList.remove('active'); el.removeAttribute('aria-current'); });
@@ -2065,18 +1193,16 @@
     document.querySelectorAll(`[data-view="${viewName}"]`).forEach(el => { el.classList.add('active'); el.setAttribute('aria-current','page'); });
 
     const titles = {
-      dashboard: 'Dashboard',
-      nutrition: 'Nutrition',
-      workouts: 'Workouts',
-      progress: 'Progress',
-      challenges: 'Challenges'
+      dashboard: 'Today',
+      nutrition: 'Meals',
+      workouts: 'Train',
+      progress: 'Stats',
+      challenges: 'Quests'
     };
     document.getElementById('viewTitle').textContent = titles[viewName];
     document.querySelector('main').scrollTop = 0;
 
-    setTimeout(() => {
-      window.dispatchEvent(new Event('resize'));
-    }, 100);
+    requestAnimationFrame(() => initCharts());
   }
 
   // Deep links (/dashboard#workouts from reminder emails, #coach from the
@@ -2094,7 +1220,7 @@
   window.addEventListener('hashchange', openDeepLink);
 
   // ============= Chatbot Logic =============
-  function toggleChat(focusInput = false) {
+  function toggleChat(focusInput = true) {
     const launcher = document.getElementById('chatLauncher');
     const chatWindow = document.getElementById('chatWindow');
     const isWindowActive = chatWindow.classList.contains('active');
@@ -2113,6 +1239,7 @@
       launcher.setAttribute('aria-expanded', 'true');
       launcher.style.display = 'none';
       chatWindow.classList.add('active');
+      document.querySelectorAll('#toastStack .confirmation').forEach(toast => toast.remove());
       (focusInput || matchMedia('(pointer:fine)').matches ? document.getElementById('coachInput') : chatWindow).focus({preventScroll:true});
       requestAnimationFrame(scrollChatToBottom);
     }
@@ -2221,18 +1348,6 @@
       clearTimeout(note._t);
       note._t = setTimeout(() => note.classList.add('hidden'), 3000);
     }
-  }
-
-  // Environment chips in the coach console: the tap sends the answer as a chat
-  // message, the rule layer stores it, and the chips disappear on the reload.
-  function sendEnvironment(env) {
-    const labels = { gym: 'gym', home: 'home', home_gym: 'home with equipment' };
-    const input = document.getElementById('coachInput');
-    const form = document.getElementById('coachForm');
-    if (!input || !form) return;
-    input.value = labels[env] || env;
-    if (form.requestSubmit) form.requestSubmit();
-    else form.dispatchEvent(new Event('submit', { cancelable: true }));
   }
 
   // ============= Push notifications (bell panel) =============
@@ -2365,31 +1480,13 @@
   }
 
   function newChatSession() {
-    const chatBody = document.getElementById('chatBody');
-    chatBody.innerHTML = `
-      <div class="flex gap-2.5">
-        <div class="w-7 h-7 rounded-full grad-bg flex items-center justify-center flex-shrink-0 mt-1">
-          <span class="font-mono font-bold text-black text-xs">X</span>
-        </div>
-        <div class="flex-1">
-          <div class="text-xs font-mono text-gray-500 mb-1">New Session · Now</div>
-          <div class="bg-white/5 rounded-lg rounded-tl-sm px-3 py-2.5 text-xs text-gray-200 leading-relaxed">
-            View cleared. Your history is still saved — what would you like to log or ask?
-          </div>
-        </div>
-      </div>
-    `;
+    if (pendingMessages.size) {
+      voiceStatus.textContent = 'Wait for replies before clearing the conversation.';
+      return;
+    }
+    chatLog.replaceChildren(chatLog.querySelector('.coach-intro'));
+    voiceStatus.textContent = 'View cleared. Your history is still saved.';
   }
-
-  // Delegate to the live document so refreshed cards work on the first tap.
-  document.addEventListener('click', event => {
-    const btn = event.target.closest('.coach-action');
-    if (!btn) return;
-    const input = document.getElementById('coachInput');
-    cancelVoice();
-    input.value = btn.dataset.prompt;
-    input.focus();
-  });
 
   const REFRESH_SECTION_IDS = [
     'stat-grid', 'today-plan-card', 'meals-grid', 'macro-targets-card', 'water-card',
@@ -2410,7 +1507,24 @@
         const live = document.getElementById(id);
         const fresh = doc.getElementById(id);
         if (live.classList.contains('view-container')) fresh.classList.toggle('hidden', live.classList.contains('hidden'));
+        // A coach reply can land while the user is rescheduling a session.
+        if (id === 'view-workouts') {
+          for (const editor of live.querySelectorAll('[id^="edit-session-"]:not(.hidden)')) {
+            const target = doc.getElementById(editor.id);
+            if (!target || editor.querySelector('[aria-busy]')) continue;
+            for (const input of editor.querySelectorAll('input:not([type=hidden])')) {
+              target.querySelector('[name="' + input.name + '"]').value = input.value;
+            }
+            target.classList.remove('hidden');
+            fresh.querySelector('[aria-controls="' + editor.id + '"]').setAttribute('aria-expanded','true');
+          }
+        }
+        const active = document.activeElement;
+        const editorId = active.closest('[id^="edit-session-"]')?.id;
         live.replaceWith(fresh);
+        if (editorId && id === 'view-workouts' && active.matches('input')) {
+          document.getElementById(editorId)?.querySelector('[name="' + active.name + '"]')?.focus({preventScroll:true});
+        }
       }
       document.getElementById('settingsProgress').replaceWith(doc.getElementById('settingsProgress'));
       for (const field of coachProfileFields) {
@@ -2430,156 +1544,6 @@
     }
   }
 
-  (function () {
-    const coachForm = document.getElementById('coachForm');
-
-    // Type the coach reply into the bubble: textContent only (never
-    // innerHTML). Time-based on requestAnimationFrame so it stays smooth and
-    // never stutters: ~26 ms per character with natural pauses after
-    // punctuation, scaled down so even a long reply finishes within 4 s, a
-    // blinking caret while typing, auto-scroll, and instant text for
-    // prefers-reduced-motion users.
-    const TYPE_MS_PER_CHAR = 26;
-    const TYPE_PAUSE_SENTENCE_MS = 140;   // after . ! ?
-    const TYPE_PAUSE_CLAUSE_MS = 70;      // after , ; : and the em dash
-    const TYPE_MAX_TOTAL_MS = 4000;
-    function typeInto(element, text) {
-      const chatBody = document.getElementById('chatBody');
-      const scrollDown = () => { if (chatBody) chatBody.scrollTop = chatBody.scrollHeight; };
-      if (!text || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        element.textContent = text || '';
-        scrollDown();
-        return Promise.resolve();
-      }
-      // appearAt[i] = the moment (ms from start) character i becomes visible.
-      const appearAt = new Array(text.length);
-      let clock = 0;
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i];
-        clock += TYPE_MS_PER_CHAR;
-        if (ch === '.' || ch === '!' || ch === '?') clock += TYPE_PAUSE_SENTENCE_MS;
-        else if (ch === ',' || ch === ';' || ch === ':' || ch === '\u2014') clock += TYPE_PAUSE_CLAUSE_MS;
-        appearAt[i] = clock;
-      }
-      const speedUp = clock > TYPE_MAX_TOTAL_MS ? clock / TYPE_MAX_TOTAL_MS : 1;
-      element.textContent = '';
-      element.classList.add('coach-caret');
-      return new Promise((resolve) => {
-        const startedAt = performance.now();
-        let shown = 0;
-        function frame(now) {
-          const elapsed = (now - startedAt) * speedUp;
-          const before = shown;
-          while (shown < text.length && appearAt[shown] <= elapsed) shown += 1;
-          if (shown !== before) {
-            element.textContent = text.slice(0, shown);
-            scrollDown();
-          }
-          if (shown < text.length) {
-            requestAnimationFrame(frame);
-          } else {
-            element.classList.remove('coach-caret');
-            resolve();
-          }
-        }
-        requestAnimationFrame(frame);
-      });
-    }
-
-    coachForm.addEventListener('submit', function (event) {
-      event.preventDefault();
-      const input = document.getElementById('coachInput');
-      const sendBtn = coachForm.querySelector('button[type="submit"]');
-      const chatBody = document.getElementById('chatBody');
-      const message = (input.value || '').trim();
-      if (!message || coachForm.dataset.busy === '1') return;
-
-      // Build the payload BEFORE disabling the input — FormData silently
-      // drops disabled fields, which would send an empty message.
-      const payload = new FormData(coachForm);
-      // A fresh idempotency token per message: the chat no longer reloads, so
-      // the server-rendered page-load token would collide on the second
-      // message ("already processed"). True double submits still reuse one
-      // key — a browser retry resends the exact same payload.
-      const freshKey = (window.crypto && crypto.randomUUID)
-        ? crypto.randomUUID()
-        : 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
-      payload.set('idempotency_key', freshKey);
-
-      cancelVoice();
-      voiceCoach.disabled = true;
-      coachForm.dataset.busy = '1';
-      input.disabled = true;
-      sendBtn.disabled = true;
-      sendBtn.style.opacity = '0.5';
-
-      const userBubble = document.createElement('div');
-      userBubble.className = 'flex gap-2.5 justify-end';
-      userBubble.innerHTML = `
-        <div class="max-w-[80%]">
-          <div class="text-right text-xs font-mono text-gray-500 mb-1">Now · You</div>
-          <div class="grad-bg text-black rounded-lg rounded-tr-sm px-3 py-2.5 text-xs font-medium">${message.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>
-        </div>`;
-      const typingBubble = document.createElement('div');
-      typingBubble.className = 'flex gap-2.5';
-      typingBubble.innerHTML = `
-        <div class="w-7 h-7 rounded-full grad-bg flex items-center justify-center flex-shrink-0 mt-1">
-          <span class="font-mono font-bold text-black text-xs">X</span>
-        </div>
-        <div class="flex-1">
-          <div class="text-xs font-mono text-gray-500 mb-1">{{ coach_mode_label }}</div>
-          <div data-coach-reply class="bg-white/5 rounded-lg rounded-tl-sm px-3 py-2.5 text-xs text-gray-400 leading-relaxed">
-            fiT-X coach is thinking <span class="coach-typing-dots"><span></span><span></span><span></span></span>
-          </div>
-        </div>`;
-      chatBody.appendChild(userBubble);
-      chatBody.appendChild(typingBubble);
-      chatBody.scrollTop = chatBody.scrollHeight;
-      input.value = '';
-
-      fetch(coachForm.action, {
-        method: 'POST',
-        body: payload,
-        headers: { 'X-Requested-With': 'fetch' },
-        credentials: 'same-origin'
-      })
-        .then(response => response.json()
-          .then(data => ({ httpOk: response.ok, data }))
-          .catch(() => { throw new Error('non-json'); }))
-        .then(({ httpOk, data }) => {
-          const text = typingBubble.querySelector('[data-coach-reply]');
-          if (!text || !httpOk || !data || data.ok !== true) {
-            // The server rejected the message (empty message 400, duplicate
-            // 409, failure 500) or answered oddly: show its error in the
-            // typing bubble and keep the chat open — no reload, the user
-            // keeps what they typed context for.
-            if (text) {
-              text.classList.remove('text-gray-400');
-              text.textContent = (data && data.error) || "I couldn't reach the server — please send that again.";
-              text.classList.add('text-yellow');
-            }
-            return;
-          }
-          text.classList.remove('text-gray-400');
-          text.textContent = '';
-          return Promise.all([refreshDashboardData(), typeInto(text, data.reply || '')]);
-        })
-        .catch(() => {
-          const text = typingBubble.querySelector('[data-coach-reply]');
-          text.textContent = "Couldn't confirm the result. Check your log before trying again.";
-          text.classList.add('text-yellow');
-          input.value = message;
-        })
-        .finally(() => {
-          voiceCoach.disabled = false;
-          coachForm.dataset.busy = '';
-          input.disabled = false;
-          sendBtn.disabled = false;
-          sendBtn.style.opacity = '';
-          if (document.getElementById('chatWindow').classList.contains('active')) input.focus();
-        });
-    });
-  })();
 
   // ============= Settings Modal Logic =============
   let settingsOpener;
@@ -2608,6 +1572,7 @@
     next.setAttribute('aria-current', 'true');
   }
   window.addEventListener('keydown', (event) => {
+    if (document.getElementById('quickLog').open) return;
     const dialog = document.querySelector('#mealModal.active') || document.querySelector('#settingsModal.active') || document.querySelector('#chatWindow.active');
     if (!dialog) return;
     if (event.key === 'Escape') {
@@ -2634,6 +1599,7 @@
 
 <!-- ============= Add to Home Screen (mobile) ============= -->
 <script src="/static/dashboard-actions.js?v={{ STATIC_V }}"></script>
+<script src="/static/dashboard-coach.js?v={{ STATIC_V }}"></script>
 <script src="/static/app-install.js?v={{ STATIC_V }}"></script>
 
 </body>

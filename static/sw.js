@@ -5,7 +5,7 @@
 // when the network is gone. Only the app shell (/static/*) and known
 // font/chart CDNs use cache-with-refresh, so updates land on the next
 // load. Bump VERSION whenever shipped static assets change.
-const VERSION = "fitx-v7";
+const VERSION = "fitx-v9";
 
 const PRECACHE = [
   "/static/offline.html",
@@ -33,7 +33,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(VERSION)
-      .then((cache) => cache.addAll(PRECACHE))
+      // Bypass the long-lived HTTP cache when building a new offline shell.
+      .then((cache) => cache.addAll(PRECACHE.map(url => new Request(url, {cache: "reload"}))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -43,7 +44,8 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))),
+        Promise.all(keys.filter((key) => key.startsWith("fitx-v") && key !== VERSION)
+          .map((key) => caches.delete(key))),
       )
       .then(() => self.clients.claim()),
   );

@@ -1,0 +1,16 @@
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js", {updateViaCache: "none"}).then(registration => {
+    // Installed windows can resume without navigating. Refresh the worker in
+    // the background and let the next navigation pick up the new UI safely.
+    let lastCheck = Date.now();
+    function checkForUpdate() {
+      if (document.hidden || !navigator.onLine || Date.now() - lastCheck < 60000) return;
+      lastCheck = Date.now();
+      registration.update().catch(() => {});
+    }
+    document.addEventListener("visibilitychange", checkForUpdate);
+    window.addEventListener("online", checkForUpdate);
+  }).catch(() => {});
+}
+</script>

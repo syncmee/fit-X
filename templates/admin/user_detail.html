@@ -29,7 +29,7 @@
           <button class="glass rounded-lg px-3 py-2 text-xs text-yellow hover:opacity-80">Suspend</button>
         </form>
         <form method="post" action="{{ url_for('admin.set_user_status', user_id=user.id) }}" class="inline"
-              onsubmit="return confirm('Permanently ban {{ user.email }}?')">
+              data-confirm="Permanently ban {{ user.email }}?" onsubmit="return confirm(this.dataset.confirm)">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="action" value="ban">
           <button class="glass rounded-lg px-3 py-2 text-xs text-red-400 hover:opacity-80">Ban</button>
@@ -93,7 +93,7 @@
 
   <div class="glass rounded-xl p-5">
     <h2 class="text-sm font-bold mb-3">Workouts · last {{ workouts | length }} of {{ counts.workouts }}</h2>
-    <table class="w-full text-xs">
+    <table class="records w-full text-xs">
       <thead><tr class="text-[10px] uppercase tracking-wider text-gray-600 border-b border-white/5">
         <th class="text-left font-semibold py-2">When</th><th class="text-left font-semibold py-2">Session</th>
         <th class="text-right font-semibold py-2">Min</th><th class="text-right font-semibold py-2">kcal</th>
@@ -102,9 +102,9 @@
         {% for w in workouts %}
         <tr class="border-b border-white/5 last:border-0">
           <td class="py-2 text-gray-400">{{ w.scheduled_for.strftime('%b %d, %H:%M') }}</td>
-          <td class="py-2">{{ w.title }} <span class="text-gray-600 {{ 'text-green' if w.status == 'completed' else '' }}">{{ w.status }}</span></td>
-          <td class="py-2 text-right font-mono">{{ w.duration_minutes }}</td>
-          <td class="py-2 text-right font-mono">{{ w.calories_burned or '—' }}</td>
+          <td class="record-value py-2"><span class="record-label" aria-hidden="true">Session</span><div>{{ w.title }} <span class="text-gray-600 {{ 'text-green' if w.status == 'completed' else '' }}">{{ w.status }}</span></div></td>
+          <td class="record-value py-2 text-right font-mono"><span class="record-label" aria-hidden="true">Min</span><div>{{ w.duration_minutes }}</div></td>
+          <td class="record-value py-2 text-right font-mono"><span class="record-label" aria-hidden="true">kcal</span><div>{{ w.calories_burned or '—' }}</div></td>
         </tr>
         {% else %}<tr><td colspan="4" class="py-4 text-center text-gray-600">No workouts.</td></tr>{% endfor %}
       </tbody>
@@ -113,7 +113,7 @@
 
   <div class="glass rounded-xl p-5 lg:col-span-2">
     <h2 class="text-sm font-bold mb-3">Meals · last {{ meals | length }} of {{ counts.meals }}</h2>
-    <table class="w-full text-xs">
+    <table class="records w-full text-xs">
       <thead><tr class="text-[10px] uppercase tracking-wider text-gray-600 border-b border-white/5">
         <th class="text-left font-semibold py-2">Logged</th><th class="text-left font-semibold py-2">Meal</th>
         <th class="text-left font-semibold py-2">Name</th>
@@ -124,10 +124,10 @@
         {% for m in meals %}
         <tr class="border-b border-white/5 last:border-0">
           <td class="py-2 text-gray-400">{{ m.logged_at.strftime('%b %d, %H:%M') }}</td>
-          <td class="py-2 text-gray-500">{{ m.meal_type }}</td>
-          <td class="py-2">{{ m.name }}</td>
-          <td class="py-2 text-right font-mono">{{ m.calories }}</td>
-          <td class="py-2 text-right font-mono text-gray-400">{{ m.protein }} / {{ m.carbs }} / {{ m.fats }}</td>
+          <td class="record-value py-2 text-gray-500"><span class="record-label" aria-hidden="true">Meal</span><div>{{ m.meal_type }}</div></td>
+          <td class="record-value py-2"><span class="record-label" aria-hidden="true">Name</span><div>{{ m.name }}</div></td>
+          <td class="record-value py-2 text-right font-mono"><span class="record-label" aria-hidden="true">kcal</span><div>{{ m.calories }}</div></td>
+          <td class="record-value py-2 text-right font-mono text-gray-400"><span class="record-label" aria-hidden="true">P / C / F g</span><div>{{ m.protein }} / {{ m.carbs }} / {{ m.fats }}</div></td>
         </tr>
         {% else %}<tr><td colspan="5" class="py-4 text-center text-gray-600">No meals logged.</td></tr>{% endfor %}
       </tbody>

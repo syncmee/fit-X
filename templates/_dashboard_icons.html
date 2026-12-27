@@ -1,0 +1,15 @@
+{% macro symbol(name, size=20) -%}
+  {% set paths = {
+    'home':'M3 10 12 3 21 10V21H15V14H9V21H3Z',
+    'meal':'M4 3V8Q4 11 7 11T10 8V3M7 3V21M19 21V3Q14 6 15 14H19',
+    'training':'M2 10V14M5 6V18M8 8V16M8 12H16M16 8V16M19 6V18M22 10V14',
+    'stats':'M3 18 10 11 14 15 21 6M14 6H21V13',
+    'scale':'M6 3H18Q21 3 21 6V18Q21 21 18 21H6Q3 21 3 18V6Q3 3 6 3ZM7 9Q12 5 17 9M12 11L14 8',
+    'water':'M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM8 15q0 3 3 3',
+    'streak':'M13 2c1 5-6 7-3 11 1-2 5-2 6-6 8 9 2 15-4 15S2 18 5 11c0 2 1 2 1 2C5 8 11 6 13 2Z',
+    'calendar':'M4 5H20V21H4ZM8 3V7M16 3V7M4 10H20M9 15H15M12 12V18',
+    'plus':'M12 5v14M5 12h14','next':'M9 5l7 7-7 7','close':'M6 6l12 12M6 18 18 6',
+    'check':'M4 12l5 5L20 6','award':'M5 3h14l-3 9H8ZM12 12a5 5 0 1 0 .001 0'
+  } %}
+  <svg aria-hidden="true" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{ paths[name] }}"/></svg>
+{%- endmacro %}

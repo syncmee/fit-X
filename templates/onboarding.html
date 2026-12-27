@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>fiT-X — Onboarding</title>
 <meta name="google-site-verification" content="YvyRv-trMgXgZ_1u2ymNwU7azKwdJRsldf5fVZw1heE" />
 <link rel="icon" href="/static/favicon.ico" sizes="48x48">
@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="manifest" href="/static/manifest.json">
-<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});</script>
+{% include "_pwa.html" %}
 <meta name="theme-color" content="#0A0A0A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,880 +20,471 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/app.css?v={{ STATIC_V }}">
-<script src="https://cdn.jsdelivr.net/npm/apexcharts@8.7.0" defer></script>
-
+{% include '_entry_styles.html' %}
 <style>
-  :root {
-    --bg: #0A0A0A;
-    --bg-2: #0E0E0E;
-    --surface: rgba(255,255,255,0.03);
-    --surface-2: rgba(255,255,255,0.06);
-    --border: rgba(255,255,255,0.08);
-    --border-strong: rgba(255,255,255,0.14);
-    --text: #F5F5F5;
-    --muted: #9CA3AF;
-    --dim: #6B7280;
-    --yellow: #fef08a;
-    --green: #4ade80;
-    --grad: linear-gradient(135deg, #fef08a 0%, #4ade80 100%);
-    --grad-soft: linear-gradient(135deg, rgba(254,240,138,0.15) 0%, rgba(74,222,128,0.15) 100%);
+  [hidden] { display: none !important; }
+  .setup {
+    max-width: 512px;
+    margin: auto;
+    padding: max(12px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100svh;
   }
-
-  * { -webkit-font-smoothing: antialiased; }
-  html { scroll-behavior: smooth; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Inter', sans-serif;
-    overflow-x: hidden;
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .setup header { min-height: 44px; }
+  .setup header button { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .step-caption, .measure-unit, .rate, .macro-value { font-family: 'JetBrains Mono', monospace; }
+  .step-caption, .hint, .message, .unit, .activity small, .summary dt {
+    font-size: .875rem; line-height: 1.43; color: var(--muted);
   }
-
-  .font-mono { font-family: 'JetBrains Mono', monospace; }
-  .tracking-tighter-2 { letter-spacing: -0.04em; }
-
-  .grad-text {
-    background: var(--grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
+  .step-caption { font-size: .8125rem; }
+  .progress { display: flex; gap: 6px; margin: 10px 0 24px; }
+  .progress::before, .progress::after { content: ""; height: 4px; border-radius: 4px; flex: 1; background: var(--green); }
+  .progress::after { transition: background-color .16s; background: #323632; }
+  .progress.complete::after { background: var(--green); }
+  h1 { font-size: 1.75rem; line-height: 1.215; font-weight: 700; letter-spacing: -.04em; outline: none; }
+  .setup h1:focus-visible { outline: none; }
+  h1 + .hint { margin-top: 5px; }
+  .page { flex: 1; display: flex; flex-direction: column; gap: 22px; }
+  .group, .numbers, .split, .activity { display: grid; gap: 8px; }
+  fieldset { min-width: 0; }
+  legend { width: 100%; padding-bottom: 8px; }
+  .numbers { grid-template-columns: .88fr 1.06fr 1.06fr; }
+  .numbers label { min-width: 0; }
+  .measure { display: flex; align-items: center; position: relative; }
+  .measure input { padding-left: 12px; padding-right: 39px; font-weight: 500; appearance: textfield; }
+  .measure input::-webkit-inner-spin-button, .measure input::-webkit-outer-spin-button { appearance: none; }
+  .measure-unit { position: absolute; right: 11px; pointer-events: none; font-size: .8125rem; color: var(--muted); }
+  .split { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .split label, .activity label { cursor: pointer; position: relative; display: flex; }
+  .setup .choice {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 48px; width: 100%; padding: 8px 4px;
+    font-size: .9375rem; line-height: 1.3; font-weight: 500; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--outline); color: var(--text);
+    transition: color .16s, background-color .16s, border-color .16s;
   }
-
-  .grad-bg { background: var(--grad); }
-  .grad-border {
-    position: relative;
+  .setup .option {
+    position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer;
+    opacity: 0; margin: 0; z-index: 1;
   }
-  .grad-border::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: var(--grad);
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
+  .option:focus-visible + .choice { outline: 2px solid var(--green); outline-offset: 2px; }
+  .option:checked + .choice, .choice[aria-pressed=true] {
+    border-color: var(--green); background: #102518; color: var(--green); font-weight: 600;
   }
-
-  .glass {
-    background: rgba(20,20,20,0.55);
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
-    border: 1px solid var(--border);
+  .split .option:checked + .choice::before, .choice[aria-pressed=true]::before {
+    content: ""; display: block; width: 10px; height: 6px; border: solid currentColor;
+    border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); flex: none;
   }
-  .glass-strong {
-    background: rgba(15,15,15,0.75);
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    border: 1px solid var(--border-strong);
+  .activity { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .activity .choice { padding: 14px 12px; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .activity .choice::after {
+    content: ""; position: absolute; top: 16px; right: 12px; width: 16px; height: 16px;
+    border: 1px solid var(--outline); border-radius: 50%;
   }
-
-  .grid-bg {
-    background-image:
-      linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
-    background-size: 64px 64px;
+  .activity .option:checked + .choice::after { border: 4px solid var(--green); background: var(--bg); }
+  .activity b { font-weight: 600; padding-right: 18px; }
+  .activity small { font-weight: 400; font-size: .8125rem; }
+  .optional { color: var(--muted); font-weight: 400; }
+  .submit-line { margin-top: auto; padding-top: 4px; }
+  .message:not(:empty) { color: var(--error); margin: 8px 0; }
+  .message.note:not(:empty) { color: var(--yellow); }
+  .message a { display: inline-flex; align-items: center; text-decoration: underline; }
+  .setup .rate { font-size: .875rem; color: var(--green); font-weight: 500; }
+  .setup .pace { width: 100%; display: block; appearance: none; background: transparent; margin: 0; cursor: pointer; }
+  .pace::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: var(--track); }
+  .pace::-moz-range-track { height: 6px; border-radius: 6px; background: var(--track); }
+  .pace::-webkit-slider-thumb {
+    appearance: none; margin-top: -9px; height: 24px; width: 24px;
+    border-radius: 50%; background: var(--green); border: 3px solid var(--bg); box-shadow: 0 0 0 1px var(--green);
   }
-
-  /* Onboarding split layout image */
-  .ob-img {
-    background:
-      linear-gradient(to right, rgba(10,10,10,0.4) 0%, rgba(10,10,10,0.95) 100%),
-      linear-gradient(to bottom, rgba(10,10,10,0.2) 0%, transparent 50%, rgba(10,10,10,0.9) 100%),
-      url('https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=1600&auto=format&fit=crop') center/cover no-repeat;
-    filter: contrast(1.1) brightness(0.8) saturate(0.6);
+  .pace::-moz-range-thumb {
+    height: 18px; width: 18px; border-radius: 50%; background: var(--green);
+    border: 3px solid var(--bg); box-shadow: 0 0 0 1px var(--green);
   }
-
-  .pulse-dot {
-    position: relative;
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: var(--green);
+  .summary { padding: 18px 16px; background: var(--raised); border-radius: 16px; }
+  .summary h2 { font-size: .9375rem; font-weight: 600; }
+  .calories { font-size: 2rem; line-height: 1.15; letter-spacing: -.045em; font-weight: 700; }
+  .summary p { margin-top: 7px; }
+  .macro-bar { display: flex; gap: 3px; height: 7px; margin: 18px 0 12px; }
+  .macro-bar span { border-radius: 4px; }
+  .summary dl { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .summary dt { display: flex; align-items: center; gap: 6px; }
+  .summary dt::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--macro); }
+  .macro-value { font-size: 1rem; font-weight: 500; margin-top: 4px; }
+  .summary .macro-bar span { background: var(--macro); }
+  .summary :is(.macro-bar,dl) > :nth-child(1) { --macro: var(--green); }
+  .summary :is(.macro-bar,dl) > :nth-child(2) { --macro: var(--yellow); }
+  .summary :is(.macro-bar,dl) > :nth-child(3) { --macro: var(--text); }
+  @media (min-height: 800px) { .page { gap: 26px; } }
+  @media (max-height: 750px) {
+    .page { gap: 16px; }
+    .progress { margin: 6px 0 16px; }
+    .activity .choice { padding-block: 9px; }
+    .activity .choice::after { top: 12px; }
   }
-  .pulse-dot::after {
-    content: '';
-    position: absolute;
-    inset: -4px;
-    border-radius: 50%;
-    background: var(--green);
-    opacity: 0.4;
-    animation: pulse 2s ease-out infinite;
+  @media (max-height: 725px) {
+    .setup { padding-block: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom)); }
+    .page { gap: 12px; }
+    .progress { margin-block: 4px 12px; }
+    .summary { padding: 12px; }
+    .summary .macro-bar { margin: 10px 0 8px; }
+    .summary p { margin-top: 3px; }
   }
-  @keyframes pulse {
-    0% { transform: scale(0.8); opacity: 0.6; }
-    100% { transform: scale(2.4); opacity: 0; }
+  @media (max-width: 374px) {
+    .activity .choice { padding-inline: 10px; }
+    .measure input { padding-left: 8px; padding-right: 30px; }
+    .measure-unit { right: 7px; font-size: .75rem; }
+    .setup .choice { font-size: .875rem; }
+    .activity small { font-size: .75rem; }
   }
-
-  /* Form transitions */
-  .step {
-    display: none;
-    animation: slideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  @media (min-width: 768px) {
+    .setup { padding-block: 36px; min-height: min(900px,100svh); }
   }
-  .step.active {
-    display: block;
+  @media (prefers-reduced-motion: no-preference) {
+    .page { animation: reveal .22s ease-out; }
+    @keyframes reveal { from { opacity: 0; transform: translateY(6px); } }
   }
-  @keyframes slideIn {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  /* Custom inputs */
-  .input-field {
-    background: rgba(0,0,0,0.4);
-    border: 1px solid rgba(255,255,255,0.1);
-    transition: all 0.2s;
-  }
-  .input-field:focus {
-    outline: none;
-    border-color: var(--green);
-    background: rgba(0,0,0,0.6);
-    box-shadow: 0 0 0 3px rgba(74,222,128,0.1);
-  }
-
-  /* Selectable cards */
-  .select-card {
-    cursor: pointer;
-    transition: all 0.2s ease;
-    position: relative;
-    border: 1px solid rgba(255,255,255,0.08);
-  }
-  @media (hover: hover) and (pointer: fine) { .select-card:hover {
-    border-color: rgba(255,255,255,0.2);
-    background: rgba(255,255,255,0.04);
-  } }
-  .select-card.selected {
-    border-color: transparent;
-    background: linear-gradient(rgba(255,255,255,0.05), rgba(255,255,255,0.02));
-  }
-  .select-card.selected::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1px;
-    background: var(--grad);
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-
-  /* Segmented control */
-  .seg-btn {
-    transition: all 0.2s;
-  }
-  .seg-btn.active {
-    background: var(--grad);
-    color: #000;
-  }
-
-  /* Button shine */
-  .btn-shine {
-    position: relative;
-    overflow: hidden;
-  }
-  .btn-shine::after {
-    content: '';
-    position: absolute;
-    top: 0; left: -100%;
-    width: 60%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
-    transition: left 0.6s;
-  }
-  @media (hover: hover) and (pointer: fine) { .btn-shine:hover::after { left: 120%; } }
-
-  /* Terminal blinking cursor */
-  @keyframes blink {
-    0%, 50% { opacity: 1; }
-    51%, 100% { opacity: 0; }
-  }
-  .cursor { animation: blink 1s infinite; }
-
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: #0A0A0A; }
-  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
-  ::selection { background: rgba(74,222,128,0.3); color: #fff; }
-
-  /* Slider */
-  input[type=range] {
-    -webkit-appearance: none;
-    appearance: none;
-    background: transparent;
-    cursor: pointer;
-  }
-  input[type=range]::-webkit-slider-runnable-track {
-    background: rgba(255,255,255,0.1);
-    height: 4px;
-    border-radius: 2px;
-  }
-  input[type=range]::-moz-range-track {
-    background: rgba(255,255,255,0.1);
-    height: 4px;
-    border-radius: 2px;
-  }
-  input[type=range]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    margin-top: -8px;
-    background-color: #fff;
-    height: 20px;
-    width: 20px;
-    border-radius: 50%;
-    box-shadow: 0 0 0 4px rgba(74,222,128,0.2);
-  }
-  input[type=range]::-moz-range-thumb {
-    background-color: #fff;
-    height: 20px;
-    width: 20px;
-    border: none;
-    border-radius: 50%;
-    box-shadow: 0 0 0 4px rgba(74,222,128,0.2);
+  @media (forced-colors: active) {
+    .option:checked + .choice, .choice[aria-pressed=true] { outline: 2px solid Highlight; }
+    .setup .pace { appearance: auto; }
   }
 </style>
 </head>
-<body class="fitx-app bg-bg text-white antialiased min-h-screen flex flex-col">
-
-<!-- Top Nav -->
-<nav class="fixed top-0 left-0 right-0 z-50 glass-strong border-b border-white/5">
-  <div class="max-w-[1400px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between">
-    <a href="/" class="flex items-center group">
-      <span class="font-bold text-lg tracking-tighter-2">fiT<span class="grad-text">-X</span></span>
-    </a>
-
-    <div class="hidden md:flex items-center gap-3 text-xs font-mono uppercase tracking-wider text-gray-500">
-      <span class="pulse-dot" style="width: 6px; height: 6px;"></span>
-      <span>Secure Setup · Session <span class="text-gray-400">8F2A-19X</span></span>
-    </div>
-
-    <a href="/" class="text-sm text-gray-400 hover:text-white transition flex items-center gap-2">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-    </a>
-  </div>
-</nav>
-
-<!-- Flash Messages -->
-<div class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm px-4">
-  {% with messages = get_flashed_messages(with_categories=True) %}
-    {% if messages %}
-      <div class="space-y-3">
-        {% for category, message in messages %}
-          {% if category == 'error' %}
-          <div class="flex items-center gap-3 rounded-xl border border-red-500/40 bg-red-500/15 p-4 text-sm text-red-100 backdrop-blur-sm shadow-xl" role="alert">
-            <svg class="h-4 w-4 flex-shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z"/>
-            </svg>
-            <div>{{ message }}</div>
-          </div>
-          {% else %}
-          <div class="flex items-center gap-3 rounded-xl border border-green-500/40 bg-green-500/15 p-4 text-sm text-green-100 backdrop-blur-sm shadow-xl" role="alert">
-            <div>{{ message }}</div>
-          </div>
-          {% endif %}
-        {% endfor %}
-      </div>
-    {% endif %}
-  {% endwith %}
+{% macro measure(id, name, title, unit, minimum, maximum, step="0.1") %}
+<label class="group">
+  <span class="fit-label">{{ title }}</span>
+  <span class="measure">
+    <input class="fit-field" id="{{ id }}" name="{{ name }}" type="number" inputmode="{{ 'numeric' if step == '1' else 'decimal' }}"
+           min="{{ minimum }}" max="{{ maximum }}" step="{{ step }}" required>
+    <span class="measure-unit">{{ unit }}</span>
+  </span>
+</label>
+{% endmacro %}
+{% macro options(name, items) %}
+<div class="split">
+  {% for value, label in items %}
+    <label>
+      <input class="option" type="radio" name="{{ name }}" value="{{ value }}" required>
+      <span class="choice">{{ label }}</span>
+    </label>
+  {% endfor %}
 </div>
+{% endmacro %}
+<body class="fitx-app">
+<main>
+  <form id="onboardingForm" class="setup" method="post" action="{{ url_for('main.onboarding') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="tz_offset">
+    <header class="row">
+      <a class="fit-brand" href="{{ url_for('main.homepage') }}" aria-label="fiT-X home">fiT<span>-X</span></a>
+      <button type="button" id="back" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        Back
+      </button>
+      <span class="step-caption" id="counter">Step 1 of 2</span>
+    </header>
+    <div class="progress" aria-hidden="true"></div>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="message {{ 'note' if category != 'error' }}" data-flash role="alert">{{ message }}</p>
+    {% endfor %}
+    <noscript>Enable JavaScript to preview your plan and finish setup.</noscript>
 
-<form id="onboardingForm" action="{{ url_for('main.onboarding') }}" method="POST" class="flex-1" onsubmit="return false;">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" id="fieldGender" name="gender" value="male">
-  <input type="hidden" id="fieldActivityLevel" name="activity-level" value="moderate">
-  <input type="hidden" id="fieldGoal" name="goal" value="lose">
-  <input type="hidden" id="fieldPace" name="pace" value="2">
-  <input type="hidden" id="fieldEnv" name="training_environment" value="">
-
-<!-- Main Onboarding Layout -->
-<main class="pt-16 grid lg:grid-cols-2 min-h-screen">
-  
-  <!-- Left Visual Panel -->
-  <aside class="relative ob-img hidden lg:flex flex-col justify-between p-12 overflow-hidden">
-    <div class="absolute inset-0 grid-bg opacity-30 pointer-events-none"></div>
-    
-    <div class="relative z-10 mt-8">
-      <div class="text-xs font-mono uppercase tracking-wider text-gray-400 flex items-center gap-2">
-        <span class="pulse-dot" style="width: 6px; height: 6px;"></span>
-        Step <span id="stepIndicator" class="text-white">01</span> / 04
+    <section class="page" id="step1" aria-labelledby="about">
+      <div>
+        <h1 id="about" tabindex="-1" aria-describedby="counter">About you</h1>
+        <p class="hint">We use these details to estimate your daily targets.</p>
       </div>
-      <h2 class="mt-4 text-4xl xl:text-5xl font-extrabold tracking-tighter-2 leading-[0.95]">
-        Let's calculate<br>
-        your <span class="grad-text">exact targets.</span>
-      </h2>
-      <p class="mt-4 text-sm text-gray-400 max-w-md leading-relaxed">
-        No guesswork. We use the Mifflin-St Jeor equation and your daily activity to engineer a precise calorie deficit or surplus. Math wins.
-      </p>
-    </div>
-
-    <!-- Floating context cards that update -->
-    <div class="relative z-10 space-y-4 max-w-sm">
-      <div class="glass-strong rounded-xl p-4 border border-white/10">
-        <div class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-2">Live Calculation</div>
-        <div class="grid grid-cols-3 gap-4">
-          <div>
-            <div class="text-xs font-mono text-gray-600">BMR</div>
-            <div id="liveBMR" class="text-xl font-bold tracking-tighter-2 mt-1">--</div>
-          </div>
-          <div>
-            <div class="text-xs font-mono text-gray-600">TDEE</div>
-            <div id="liveTDEE" class="text-xl font-bold tracking-tighter-2 mt-1">--</div>
-          </div>
-          <div>
-            <div class="text-xs font-mono text-gray-600">BMI</div>
-            <div id="liveBMI" class="text-xl font-bold tracking-tighter-2 mt-1">--</div>
-          </div>
-        </div>
-        <div class="mt-3 pt-3 border-t border-white/5 text-xs font-mono text-gray-500">
-          Updates in real-time as you input your stats
-        </div>
+      <fieldset>
+        <legend class="fit-label">Sex</legend>
+        {{ options('gender', [('male','Male'),('female','Female')]) }}
+      </fieldset>
+      <div class="numbers">
+        {{ measure('inAge','age','Age','yr',13,100,'1') }}
+        {{ measure('inHeight','height','Height','cm',100,260) }}
+        {{ measure('inWeight','weight','Weight','kg',30,350) }}
       </div>
-      
-      <div class="flex items-center gap-3 text-xs font-mono text-gray-500">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        Your data is encrypted. We never sell, only compute.
-      </div>
-    </div>
-  </aside>
-
-  <!-- Right Interactive Panel -->
-  <section class="relative flex flex-col p-6 lg:p-12 overflow-y-auto">
-    <div class="absolute inset-0 grid-bg opacity-20 pointer-events-none"></div>
-    
-    <!-- Progress Bar -->
-    <div class="relative z-10 mb-12 mt-4">
-      <div class="flex justify-between text-xs font-mono uppercase tracking-wider text-gray-500 mb-2">
-        <span>Setup Progress</span>
-        <span id="progressPercent">25%</span>
-      </div>
-      <div class="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-        <div id="progressBar" class="h-full grad-bg rounded-full transition-all duration-500 ease-out" style="width: 25%"></div>
-      </div>
-    </div>
-
-    <!-- Form Container -->
-    <div class="relative z-10 max-w-lg mx-auto w-full flex-1 flex flex-col justify-center">
-
-      <!-- STEP 1: Biometrics -->
-      <div id="step1" class="step active">
-        <h3 class="text-3xl font-bold tracking-tighter-2 mb-2">Your biometrics</h3>
-        <p class="text-sm text-gray-400 mb-8">The base layer for your metabolic rate.</p>
-
-        <!-- Sex -->
-        <div class="mb-8">
-          <label class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-3 block">Sex</label>
-          <div class="grid grid-cols-2 gap-3">
-            <button type="button" onclick="selectSex('male', this)" class="seg-btn active input-field rounded-lg py-4 text-sm font-medium flex items-center justify-center gap-2">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="14" r="6"/><path d="M14 10l7-7M16 3h5v5"/></svg>
-              Male
-            </button>
-            <button type="button" onclick="selectSex('female', this)" class="seg-btn input-field rounded-lg py-4 text-sm font-medium flex items-center justify-center gap-2">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="14" r="6"/><path d="M14 10l7-7M16 3h5v5" transform="rotate(180 12 12)"/></svg>
-              Female
-            </button>
-          </div>
+      <fieldset>
+        <legend class="fit-label">Activity level</legend>
+        <div class="activity">
+          {% for value, title, detail in [
+            ('sedentary','Sedentary','Little exercise'),
+            ('light','Light','1–2 days a week'),
+            ('moderate','Moderate','3–5 days a week'),
+            ('athlete','Very active','Daily or physical job')
+          ] %}
+            <label>
+              <input type="radio" class="option" name="activity-level" value="{{ value }}" required>
+              <span class="choice"><b>{{ title }}</b><small>{{ detail }}</small></span>
+            </label>
+          {% endfor %}
         </div>
-
-        <!-- Age, Height, Weight Grid -->
-        <div class="grid grid-cols-3 gap-2 mb-8">
-          <div>
-            <label for="inAge" class="text-xs font-mono text-gray-500 mb-2 block">Age (yrs)</label>
-            <div class="relative">
-              <input id="inAge" name="age" type="number" min="13" max="100" inputmode="numeric" required class="input-field rounded-lg w-full px-2 py-3.5 font-mono font-semibold">
-            </div>
-          </div>
-          <div>
-            <label for="inHeight" class="text-xs font-mono text-gray-500 mb-2 block">Height (cm)</label>
-            <div class="relative">
-              <input id="inHeight" name="height" type="number" min="100" max="260" step="0.1" inputmode="decimal" required class="input-field rounded-lg w-full px-2 py-3.5 font-mono font-semibold">
-            </div>
-          </div>
-          <div>
-            <label for="inWeight" class="text-xs font-mono text-gray-500 mb-2 block">Weight (kg)</label>
-            <div class="relative">
-              <input id="inWeight" name="weight" type="number" min="30" max="350" step="0.1" inputmode="decimal" required class="input-field rounded-lg w-full px-2 py-3.5 font-mono font-semibold">
-            </div>
-          </div>
-        </div>
-
-        <!-- Activity Level -->
-        <div class="mb-10">
-          <label class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-3 block">Activity Level</label>
-          <div id="activityContainer" class="space-y-2">
-            <button type="button" onclick="selectActivity(1.2, 'Sedentary', 'sedentary', this)" class="select-card w-full text-left input-field rounded-lg p-4 flex justify-between items-center">
-              <div>
-                <div class="text-sm font-semibold">Sedentary</div>
-                <div class="text-xs text-gray-500 font-mono mt-1">Office job, little exercise</div>
-              </div>
-              <span class="text-xs font-mono text-gray-600">×1.2</span>
-            </button>
-            <button type="button" onclick="selectActivity(1.375, 'Light', 'light', this)" class="select-card w-full text-left input-field rounded-lg p-4 flex justify-between items-center">
-              <div>
-                <div class="text-sm font-semibold">Light</div>
-                <div class="text-xs text-gray-500 font-mono mt-1">1-3 days/wk exercise</div>
-              </div>
-              <span class="text-xs font-mono text-gray-600">×1.375</span>
-            </button>
-            <button type="button" onclick="selectActivity(1.55, 'Moderate', 'moderate', this)" class="select-card selected w-full text-left input-field rounded-lg p-4 flex justify-between items-center">
-              <div>
-                <div class="text-sm font-semibold">Moderate</div>
-                <div class="text-xs text-gray-500 font-mono mt-1">3-5 days/wk exercise</div>
-              </div>
-              <span class="text-xs font-mono text-gray-600">×1.55</span>
-            </button>
-            <button type="button" onclick="selectActivity(1.9, 'Athlete', 'athlete', this)" class="select-card w-full text-left input-field rounded-lg p-4 flex justify-between items-center">
-              <div>
-                <div class="text-sm font-semibold">Very Active / Athlete</div>
-                <div class="text-xs text-gray-500 font-mono mt-1">6-7 days/wk or physical job</div>
-              </div>
-              <span class="text-xs font-mono text-gray-600">×1.9</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Training Environment -->
-        <div class="mb-10">
-          <label class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-3 block">Where do you usually train?</label>
-          <div id="envContainer" class="grid grid-cols-3 gap-3">
-            <button type="button" onclick="selectEnv('gym', this)" class="select-card input-field rounded-lg py-3.5 text-sm font-medium text-center">Gym</button>
-            <button type="button" onclick="selectEnv('home', this)" class="select-card input-field rounded-lg py-3.5 text-sm font-medium text-center">Home</button>
-            <button type="button" onclick="selectEnv('home_gym', this)" class="select-card input-field rounded-lg py-3.5 text-sm font-medium text-center">Home + kit</button>
-          </div>
-          <div class="text-xs font-mono text-gray-600 mt-2">Optional — powers your session plans. Skip and the coach asks later.</div>
-        </div>
-
-        <div class="flex justify-end">
-          <button type="button" onclick="nextStep(2)" class="btn-shine relative inline-flex items-center gap-2 text-sm font-semibold text-black grad-bg px-6 py-3.5 rounded-md hover:opacity-90 transition">
-            Continue
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-          </button>
+      </fieldset>
+      <div role="group" aria-labelledby="environment" class="group">
+        <div class="row fit-label"><span id="environment">Where do you train?</span><span class="optional">Optional</span></div>
+        <input type="hidden" name="training_environment">
+        <div class="split" id="places">
+          {% for value, label in [('gym','Gym'), ('home','Home'), ('home_gym','Home + kit')] %}
+            <button class="choice" type="button" data-place="{{ value }}" aria-pressed="false">{{ label }}</button>
+          {% endfor %}
         </div>
       </div>
-
-      <!-- STEP 2: Goal -->
-      <div id="step2" class="step">
-        <h3 class="text-3xl font-bold tracking-tighter-2 mb-2">Pick your goal</h3>
-        <p class="text-sm text-gray-400 mb-8">This determines your calorie target and macro split. You can change this later.</p>
-
-        <div class="space-y-4">
-          <div role="button" tabindex="0" aria-pressed="false" onclick="selectGoal('lose', this)" class="select-card input-field rounded-2xl p-6 cursor-pointer">
-            <div class="flex items-center justify-between mb-4">
-              <span class="text-xs font-mono uppercase tracking-wider text-yellow border border-yellow/30 px-2 py-1 rounded">Lose</span>
-              <span class="text-xs font-mono text-gray-500">−0.25 to −0.75 kg/wk</span>
-            </div>
-            <h4 class="text-2xl font-bold tracking-tighter-2">Cut phase</h4>
-            <p class="text-xs text-gray-400 mt-2 leading-relaxed">Sustainable deficit, protein-forward macros to preserve lean mass.</p>
-          </div>
-
-          <div role="button" tabindex="0" aria-pressed="false" onclick="selectGoal('maintain', this)" class="select-card input-field rounded-2xl p-6 cursor-pointer">
-            <div class="flex items-center justify-between mb-4">
-              <span class="text-xs font-mono uppercase tracking-wider text-gray-300 border border-white/20 px-2 py-1 rounded">Maintain</span>
-              <span class="text-xs font-mono text-gray-500">Stable weight</span>
-            </div>
-            <h4 class="text-2xl font-bold tracking-tighter-2">Recomp</h4>
-            <p class="text-xs text-gray-400 mt-2 leading-relaxed">Maintenance calories, high protein, slow body-comp shift.</p>
-          </div>
-
-          <div role="button" tabindex="0" aria-pressed="false" onclick="selectGoal('gain', this)" class="select-card input-field rounded-2xl p-6 cursor-pointer">
-            <div class="flex items-center justify-between mb-4">
-              <span class="text-xs font-mono uppercase tracking-wider text-green border border-green/30 px-2 py-1 rounded">Gain</span>
-              <span class="text-xs font-mono text-gray-500">+0.125 to +0.4 kg/wk</span>
-            </div>
-            <h4 class="text-2xl font-bold tracking-tighter-2">Lean bulk</h4>
-            <p class="text-xs text-gray-400 mt-2 leading-relaxed">Small surplus, progressive overload for clean composition gains.</p>
-          </div>
-        </div>
-
-        <div id="goalError" role="alert" class="text-sm text-red-300 mt-3"></div>
-        <label for="inTarget" class="block mt-6 mb-2 text-sm font-medium">Target weight (kg)</label>
-        <input id="inTarget" name="target_weight" type="number" inputmode="decimal" min="30" max="350" step="0.1" required
-               class="input-field rounded-lg w-full px-4 py-3 font-mono" oninput="this.setCustomValidity('')">
-
-        <div class="flex justify-between mt-10">
-          <button type="button" onclick="nextStep(1)" class="inline-flex items-center gap-2 text-sm font-medium text-gray-400 hover:text-white px-6 py-3.5 transition">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 5l-7 7 7 7"/></svg>
-            Back
-          </button>
-          <button type="button" onclick="nextStep(3)" class="btn-shine relative inline-flex items-center gap-2 text-sm font-semibold text-black grad-bg px-6 py-3.5 rounded-md hover:opacity-90 transition">
-            Continue
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- STEP 3: Pace & Macros -->
-      <div id="step3" class="step">
-        <h3 class="text-3xl font-bold tracking-tighter-2 mb-2">Tune the pace</h3>
-        <p class="text-sm text-gray-400 mb-8">Aggressive targets yield faster results but require stricter adherence.</p>
-
-        <div class="glass-strong rounded-2xl p-6 mb-8 border border-white/10">
-          <div class="flex justify-between mb-4">
-            <span class="text-sm font-medium text-gray-300">Weekly rate</span>
-            <span id="paceValue" class="text-sm font-mono font-bold text-green">−0.5 kg/wk</span>
-          </div>
-          <input aria-label="Weekly rate" id="paceSlider" type="range" min="1" max="3" value="2" step="1" class="w-full" oninput="updatePace(this.value)">
-          
-          <div class="flex justify-between text-xs font-mono text-gray-600 mt-2">
-            <span>Conservative</span>
-            <span>Balanced</span>
-            <span>Aggressive</span>
-          </div>
-
-          <div class="mt-6 pt-6 border-t border-white/5 grid grid-cols-2 gap-4">
-            <div>
-              <div class="text-xs font-mono uppercase text-gray-500">Daily Target</div>
-              <div class="text-3xl font-bold tracking-tighter-2 mt-1 grad-text" id="finalKcal">--</div>
-              <div class="text-xs font-mono text-gray-600 mt-1">kcal / day</div>
-            </div>
-            <div>
-              <div class="text-xs font-mono uppercase text-gray-500">Daily change</div>
-              <div class="text-3xl font-bold tracking-tighter-2 mt-1 text-yellow" id="finalDeficit">--</div>
-              <div class="text-xs font-mono text-gray-600 mt-1">kcal / day</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="text-xs font-mono text-gray-500 mb-10 flex items-start gap-2">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 flex-shrink-0"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-          <span>You can change your pace and targets in Settings.</span>
-        </div>
-
-        <div class="flex justify-between">
-          <button type="button" onclick="nextStep(2)" class="inline-flex items-center gap-2 text-sm font-medium text-gray-400 hover:text-white px-6 py-3.5 transition">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 5l-7 7 7 7"/></svg>
-            Back
-          </button>
-          <button type="button" onclick="computePlan()" class="btn-shine relative inline-flex items-center gap-2 text-sm font-semibold text-black grad-bg px-6 py-3.5 rounded-md hover:opacity-90 transition">
-            View plan
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- STEP 4: Result -->
-      <div id="step4" class="step">
-        <div class="text-center mb-10">
-          <div class="inline-flex items-center justify-center w-12 h-12 rounded-full grad-bg mb-4">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-          </div>
-          <h3 class="text-3xl font-bold tracking-tighter-2 mb-2">Your plan is ready</h3>
-          <p class="text-sm text-gray-400">Your target is <span id="resultTarget"></span> kg. You can edit your plan in Settings.</p>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4 mb-6">
-          <div class="glass-strong rounded-xl p-5 border border-white/10">
-            <div class="text-xs font-mono uppercase tracking-wider text-gray-500">Daily Target</div>
-            <div class="text-4xl font-bold tracking-tighter-2 mt-1 grad-text" id="rKcal">--</div>
-            <div class="text-xs font-mono text-gray-600 mt-1">kcal / day</div>
-          </div>
-          <div class="glass-strong rounded-xl p-5 border border-white/10">
-            <div class="text-xs font-mono uppercase tracking-wider text-gray-500">Goal Pace</div>
-            <div class="text-4xl font-bold tracking-tighter-2 mt-1" id="rPace">--</div>
-            <div class="text-xs font-mono text-gray-600 mt-1">estimated rate</div>
-          </div>
-        </div>
-
-        <div class="glass-strong rounded-xl p-5 border border-white/10 mb-6">
-          <div class="flex items-center justify-between mb-4">
-            <span class="text-xs font-mono uppercase tracking-wider text-gray-500">Macro Split</span>
-            <span class="text-xs font-mono text-gray-400">/ 100%</span>
-          </div>
-          
-          <div id="macroChart"></div>
-          
-          <div class="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-white/5">
-            <div>
-              <div class="flex items-center gap-1.5 mb-1">
-                <div class="w-2 h-2 rounded-sm bg-yellow"></div>
-                <span class="text-xs font-mono uppercase text-gray-500">Protein</span>
-              </div>
-              <div class="text-xl font-bold tracking-tighter-2" id="rProtein">--</div>
-              <div class="text-xs font-mono text-gray-600">grams</div>
-            </div>
-            <div>
-              <div class="flex items-center gap-1.5 mb-1">
-                <div class="w-2 h-2 rounded-sm bg-green"></div>
-                <span class="text-xs font-mono uppercase text-gray-500">Carbs</span>
-              </div>
-              <div class="text-xl font-bold tracking-tighter-2" id="rCarbs">--</div>
-              <div class="text-xs font-mono text-gray-600">grams</div>
-            </div>
-            <div>
-              <div class="flex items-center gap-1.5 mb-1">
-                <div class="w-2 h-2 rounded-sm bg-white/40"></div>
-                <span class="text-xs font-mono uppercase text-gray-500">Fats</span>
-              </div>
-              <div class="text-xl font-bold tracking-tighter-2" id="rFats">--</div>
-              <div class="text-xs font-mono text-gray-600">grams</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass rounded-xl p-4 mb-8 flex items-start gap-3 border border-white/5">
-          <div class="w-8 h-8 rounded-full grad-bg flex items-center justify-center flex-shrink-0">
-            <span class="font-mono font-bold text-black text-xs">X</span>
-          </div>
-          <div>
-            <div class="text-xs font-semibold mb-1">fiT-X Coach · First message</div>
-            <p class="text-xs text-gray-400 leading-relaxed">
-              Welcome. I've set your daily target to <span id="coachKcal" class="font-mono text-green">--</span> kcal. Log your first meal or workout whenever you're ready.
-            </p>
-          </div>
-        </div>
-
-        <button type="button" onclick="finishOnboarding(this)" class="btn-shine relative w-full inline-flex items-center justify-center gap-2 text-sm font-semibold text-black grad-bg px-6 py-4 rounded-md hover:opacity-90 transition">
-          Enter Dashboard
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+      <div class="submit-line">
+        <p class="message" id="aboutError" role="alert"></p>
+        <button class="fit-primary" type="submit">Continue
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
         </button>
       </div>
+    </section>
 
-    </div>
-  </section>
+    <section class="page" id="step2" aria-labelledby="goalTitle" hidden>
+      <div>
+        <h1 id="goalTitle" tabindex="-1" aria-describedby="counter">Your goal</h1>
+        <p class="hint">Current weight <strong id="currentWeight"></strong></p>
+      </div>
+      <fieldset>
+        <legend class="fit-label">What would you like to do?</legend>
+        {{ options('goal', [('lose','Lose'),('maintain','Maintain'),('gain','Gain')]) }}
+      </fieldset>
+      <div id="targetGroup" hidden>
+        {{ measure('inTarget','target_weight','Target weight','kg',30,350) }}
+        <p class="message" id="targetError" role="alert"></p>
+      </div>
+      <div id="paceGroup" hidden>
+        <div class="row">
+          <label class="fit-label" for="paceSlider">Weekly pace</label>
+          <span class="rate" id="rate"></span>
+        </div>
+        <input id="paceSlider" class="pace" type="range" name="pace" min="1" max="3" step="1" value="2">
+        <div class="row hint" aria-hidden="true"><span>Slower</span><span>Balanced</span><span>Faster</span></div>
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        <p id="planHint" class="hint">Choose a goal to preview your daily targets.</p>
+        <section class="summary" id="preview" hidden>
+          <h2>Estimated daily targets</h2>
+          <p><strong id="calories" class="calories"></strong> <span class="unit">kcal</span></p>
+          <div class="macro-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+          <dl>
+            {% for label in ['Protein','Carbs','Fat'] %}
+            <div><dt>{{ label }}</dt><dd class="macro-value"></dd></div>
+            {% endfor %}
+          </dl>
+        </section>
+      </div>
+      <div class="submit-line">
+        <p class="message note" id="connection" role="status"></p>
+        <p class="message" id="saveError" role="alert"></p>
+        <button class="fit-primary" type="submit" id="finish" disabled>
+          <span class="fit-spinner" id="spinner" aria-hidden="true" hidden></span>
+          <span id="finishLabel">Start fiT</span>
+        </button>
+      </div>
+    </section>
+  </form>
 </main>
-
 <script>
-  // State
-  const state = {
-    sex: 'male',
-    age: null,
-    height: null,
-    weight: null,
-    activity: 1.55,
-    activityName: 'Moderate',
-    activityLevel: 'moderate',
-    goal: null,
-    pace: 2 // 1=slow, 2=balanced, 3=aggressive
-  };
+(() => {
+  const form = document.getElementById('onboardingForm');
+  const byId = id => document.getElementById(id);
+  const fields = form.elements;
+  const target = byId('inTarget');
+  const pace = byId('paceSlider');
+  const finish = byId('finish');
+  const first = byId('step1');
+  const second = byId('step2');
+  let saving = false;
+  let lastGoal = '';
+  const drafts = {};
 
-  // Live calculations on Step 1
-  const biometrics = Array.from(document.querySelectorAll('#step1 input'));
-  const targetInput = document.getElementById('inTarget');
-  function calcLiveStats() {
-    if (biometrics.some(input => !input.validity.valid)) {
-      for (const id of ['liveBMR', 'liveTDEE', 'liveBMI']) document.getElementById(id).textContent = '--';
+  function showStep(page) {
+    const reviewing = page === second;
+    first.hidden = reviewing;
+    second.hidden = !reviewing;
+    byId('back').hidden = !reviewing;
+    form.querySelector('.fit-brand').hidden = reviewing;
+    form.querySelector('.progress').classList.toggle('complete', reviewing);
+    byId('counter').textContent = reviewing ? 'Step 2 of 2' : 'Step 1 of 2';
+    if (reviewing) {
+      byId('currentWeight').textContent = fields.weight.value + ' kg';
+      updateGoal();
+    }
+    page.querySelector('h1').focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+  byId('back').onclick = () => showStep(first);
+  byId('places').addEventListener('click', event => {
+    const button = event.target.closest('[data-place]');
+    if (!button) return;
+    const place = fields.training_environment;
+    place.value = place.value === button.dataset.place ? '' : button.dataset.place;
+    for (const item of byId('places').children) {
+      item.setAttribute('aria-pressed', String(item.dataset.place === place.value));
+    }
+  });
+
+  function checkProfile() {
+    const error = byId('aboutError');
+    for (const input of first.querySelectorAll('input[required]')) {
+      if (input.validity.valid) continue;
+      const choices = {gender: 'Choose a sex for your estimate.', 'activity-level': 'Choose your activity level.'};
+      error.textContent = choices[input.name] || input.labels[0].querySelector('.fit-label').textContent + ' — ' + input.validationMessage;
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', 'aboutError');
+      input.focus();
+      return false;
+    }
+    return true;
+  }
+  first.addEventListener('input', () => {
+    byId('aboutError').textContent = '';
+    for (const input of first.querySelectorAll('[aria-invalid]')) {
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+    }
+  });
+
+  // Mirror app/health.py and dashboard._build_macro_targets, including Python's
+  // ties-to-even rounding (Math.round would differ on some half-gram values).
+  function round(x) {
+    const lower = Math.floor(x);
+    if (x - lower === .5 && lower % 2 === 0) return lower;
+    return Math.round(x);
+  }
+  const multipliers = {sedentary:1.2, light:1.375, moderate:1.55, athlete:1.9};
+  const rates = {lose:[-.25,-.5,-.75], maintain:[0,0,0], gain:[.125,.25,.4]};
+  function preview(goal) {
+    const weekly = rates[goal][pace.valueAsNumber - 1];
+    const rate = (weekly < 0 ? '−' : '+') + Math.abs(weekly) + ' kg/week';
+    byId('rate').textContent = rate;
+    pace.setAttribute('aria-valuetext', rate);
+    const fill = (pace.valueAsNumber - 1) * 50;
+    pace.style.setProperty('--track', 'linear-gradient(to right,var(--green) ' + fill + '%,var(--outline) ' + fill + '%)');
+    const weight = fields.weight.valueAsNumber;
+    const base = 10 * weight + 6.25 * fields.height.valueAsNumber - 5 * fields.age.valueAsNumber
+               + (fields.gender.value === 'male' ? 5 : -161);
+    const calories = round(base * multipliers[fields['activity-level'].value] + weekly * 7700 / 7);
+    const protein = round(weight * {lose:2.2, maintain:2, gain:1.8}[goal]);
+    const fatKcal = calories * .25;
+    const carbs = Math.max(0, round((calories - protein * 4 - fatKcal) / 4));
+    const fat = round(fatKcal / 9);
+    byId('calories').textContent = calories.toLocaleString('en-US');
+    const bars = form.querySelectorAll('.macro-bar span');
+    form.querySelectorAll('.macro-value').forEach((el, i) => {
+      const grams = [protein, carbs, fat][i];
+      el.textContent = grams + ' g';
+      bars[i].style.flexGrow = grams * (i === 2 ? 9 : 4);
+    });
+  }
+  function checkTarget() {
+    const goal = fields.goal.value;
+    let message = '';
+    if (goal && goal !== 'maintain') {
+      const weight = fields.weight.valueAsNumber;
+      if (!target.validity.valid) message = target.validationMessage;
+      else if (goal === 'lose' && target.valueAsNumber >= weight) message = 'Enter a target below ' + weight + ' kg.';
+      else if (goal === 'gain' && target.valueAsNumber <= weight) message = 'Enter a target above ' + weight + ' kg.';
+    }
+    byId('targetError').textContent = message;
+    target.setAttribute('aria-invalid', String(!!message));
+    target.setAttribute('aria-describedby', 'targetError');
+    return !message;
+  }
+  function updateGoal() {
+    const goal = fields.goal.value;
+    if (lastGoal !== goal) {
+      if (lastGoal) drafts[lastGoal] = {target:target.value, pace:pace.value};
+      target.value = drafts[goal]?.target || '';
+      pace.value = drafts[goal]?.pace || '2';
+      lastGoal = goal;
+    }
+    if (goal === 'maintain') target.value = fields.weight.value;
+    byId('targetGroup').hidden = byId('paceGroup').hidden = !goal || goal === 'maintain';
+    byId('planHint').hidden = !!goal;
+    byId('preview').hidden = !goal;
+    byId('targetError').textContent = '';
+    target.removeAttribute('aria-invalid');
+    if (goal) preview(goal);
+    if (target.value) checkTarget();
+    updateStatus();
+  }
+  second.addEventListener('input', e => {
+    byId('saveError').textContent = '';
+    if (e.target.name === 'goal') updateGoal();
+    if (e.target === pace) preview(fields.goal.value);
+    if (e.target === target && target.getAttribute('aria-invalid') === 'true') checkTarget();
+  });
+  target.addEventListener('blur', checkTarget);
+
+  function updateStatus() {
+    const offline = !navigator.onLine;
+    byId('connection').textContent = offline ? 'You’re offline. Reconnect to save this plan.' : '';
+    finish.disabled = saving || offline || !fields.goal.value;
+  }
+  window.addEventListener('online', updateStatus);
+  window.addEventListener('offline', updateStatus);
+  function setSaving(busy) {
+    saving = busy;
+    byId('spinner').hidden = !busy;
+    byId('finishLabel').textContent = busy ? 'Saving plan…' : 'Start fiT';
+    finish.setAttribute('aria-busy', String(busy));
+    byId('back').disabled = busy;
+    second.querySelectorAll('input').forEach(input => input.disabled = busy);
+    updateStatus();
+  }
+  window.addEventListener('pageshow', () => setSaving(false));
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (saving) return;
+    if (!first.hidden) {
+      if (checkProfile()) showStep(second);
       return;
     }
-    biometrics.forEach(input => state[input.name] = input.valueAsNumber);
-    const bmr = state.sex === 'male' 
-      ? 10 * state.weight + 6.25 * state.height - 5 * state.age + 5
-      : 10 * state.weight + 6.25 * state.height - 5 * state.age - 161;
-    
-    const tdee = bmr * state.activity;
-    const bmi = state.weight / Math.pow(state.height / 100, 2);
-
-    document.getElementById('liveBMR').textContent = Math.round(bmr);
-    document.getElementById('liveTDEE').textContent = Math.round(tdee);
-    document.getElementById('liveBMI').textContent = bmi.toFixed(1);
-    
-    return { bmr, tdee };
-  }
-
-  biometrics.forEach(input => input.addEventListener('input', calcLiveStats));
-
-  function selectSex(sex, el) {
-    state.sex = sex;
-    document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
-    el.classList.add('active');
-    calcLiveStats();
-  }
-
-  function selectActivity(val, name, levelId, el) {
-    state.activity = val;
-    state.activityName = name;
-    state.activityLevel = levelId;
-    document.querySelectorAll('#activityContainer .select-card').forEach(c => c.classList.remove('selected'));
-    el.classList.add('selected');
-    calcLiveStats();
-  }
-
-  // Step Navigation
-  function nextStep(step) {
-    const active = document.querySelector('.step.active');
-    if (active.id === 'step1' && step === 2) {
-      if (!biometrics.every(input => input.reportValidity())) return;
-      calcLiveStats();
-    }
-    if (active.id === 'step2' && step === 3) {
-      if (!state.goal) {
-        document.getElementById('goalError').textContent = 'Choose a goal before continuing.';
-        active.querySelector('[role="button"]').focus();
+    if (!fields.goal.value || !navigator.onLine) return;
+    if (!checkTarget()) { target.focus(); return; }
+    const error = byId('saveError');
+    error.textContent = '';
+    fields.tz_offset.value = new Date().getTimezoneOffset();
+    const payload = new FormData(form);
+    setSaving(true);
+    try {
+      // Flask redirects back with flashed validation errors. Read them without
+      // replacing the page, so the draft stays in this tab, never in storage.
+      const response = await fetch(form.action, {
+        method:'POST', body:payload, cache:'no-store', headers:{'X-Requested-With':'fetch'}
+      });
+      const path = new URL(response.url).pathname;
+      if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
+        const result = await response.json();
+        if (!result.ok || !result.destination) throw new Error('Missing destination');
+        byId('spinner').hidden = true;
+        byId('finishLabel').textContent = 'Plan saved';
+        location.replace(result.destination);
         return;
       }
-      const target = targetInput.valueAsNumber;
-      targetInput.setCustomValidity(
-        state.goal === 'lose' && target >= state.weight ? 'Enter a target below your current weight.' :
-        state.goal === 'gain' && target <= state.weight ? 'Enter a target above your current weight.' : '');
-      if (!targetInput.reportValidity()) return;
-    }
-    document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
-    document.getElementById('step' + step).classList.add('active');
-
-    const heading = document.querySelector('.step.active h3');
-    heading.tabIndex = -1;
-    heading.focus({preventScroll:true});
-    window.scrollTo(0, 0);
-    const percent = (step / 4) * 100;
-    document.getElementById('progressBar').style.width = percent + '%';
-    document.getElementById('progressPercent').textContent = percent + '%';
-    document.getElementById('stepIndicator').textContent = String(step).padStart(2, '0');
-
-    if (step === 3) updatePace(state.pace);
-  }
-
-  document.querySelectorAll('#step2 [role="button"]').forEach(card => card.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
-  }));
-
-  // Step 2: Goal Selection
-  function selectGoal(goal, el) {
-    state.goal = goal;
-    document.getElementById('goalError').textContent = '';
-    targetInput.setCustomValidity('');
-    document.querySelectorAll('#step2 .select-card').forEach(c => c.setAttribute('aria-pressed', String(c === el)));
-    document.getElementById('paceSlider').value = 2;
-    document.querySelectorAll('#step2 .select-card').forEach(c => c.classList.remove('selected'));
-    el.classList.add('selected');
-    // Reset pace to balanced when changing goal
-    state.pace = 2;
-  }
-
-  // Step 1: Training environment (optional)
-  let envChoice = '';
-  function selectEnv(env, el) {
-    envChoice = env;
-    document.querySelectorAll('#envContainer .select-card').forEach(c => c.classList.remove('selected'));
-    el.classList.add('selected');
-  }
-
-  // Step 3: Pace slider
-  function updatePace(val) {
-    state.pace = parseInt(val);
-    const paceMap = {
-      lose: { 1: -0.25, 2: -0.5, 3: -0.75 },
-      gain: { 1: 0.125, 2: 0.25, 3: 0.4 },
-      maintain: { 1: 0, 2: 0, 3: 0 }
-    };
-    
-    const kgChange = paceMap[state.goal][val];
-    const sign = kgChange > 0 ? '+' : (kgChange < 0 ? '−' : '±');
-    document.getElementById('paceValue').textContent = `${sign}${Math.abs(kgChange)} kg/wk`;
-
-    const { tdee } = calcLiveStats();
-    const kcalAdjust = (kgChange * 7700) / 7; // 7700 kcal per kg of body weight
-    
-    const targetKcal = Math.round(tdee + kcalAdjust);
-    document.getElementById('finalKcal').textContent = targetKcal.toLocaleString();
-    
-    const deficit = Math.round(kcalAdjust);
-    const defSign = deficit > 0 ? '+' : (deficit < 0 ? '−' : '±');
-    document.getElementById('finalDeficit').textContent = `${defSign}${Math.abs(deficit).toLocaleString()}`;
-    
-    return { tdee, targetKcal, kcalAdjust };
-  }
-
-  function computePlan() {
-    const slider = document.getElementById('paceSlider');
-    if (!slider.reportValidity()) return;
-    state.pace = slider.valueAsNumber;
-    document.getElementById('resultTarget').textContent = targetInput.value;
-    nextStep(4);
-    generateFinalPlan();
-  }
-
-  function generateFinalPlan() {
-    const { targetKcal, kcalAdjust } = updatePace(state.pace);
-    
-    // Calculate Macros
-    let proteinPerKg = 2.2; // High protein baseline for cut/recomp
-    if (state.goal === 'gain') proteinPerKg = 1.8;
-    if (state.goal === 'maintain') proteinPerKg = 2.0;
-    
-    const proteinGrams = Math.round(state.weight * proteinPerKg);
-    const proteinKcal = proteinGrams * 4;
-    
-    // Fats = 25% of total calories
-    const fatKcal = targetKcal * 0.25;
-    const fatGrams = Math.round(fatKcal / 9);
-    
-    // Carbs = remainder
-    const carbKcal = targetKcal - proteinKcal - fatKcal;
-    const carbGrams = Math.round(carbKcal / 4);
-    
-    const paceText = document.getElementById('paceValue').textContent;
-    
-    document.getElementById('rKcal').textContent = targetKcal.toLocaleString();
-    document.getElementById('rPace').textContent = paceText.split(' ')[0]; // Just the +/-
-    document.getElementById('rProtein').textContent = proteinGrams + 'g';
-    document.getElementById('rCarbs').textContent = carbGrams + 'g';
-    document.getElementById('rFats').textContent = fatGrams + 'g';
-    document.getElementById('coachKcal').textContent = targetKcal.toLocaleString();
-
-    // Render Donut Chart
-    const options = {
-      series: [proteinGrams, carbGrams, fatGrams],
-      chart: { type: 'donut', height: 200, fontFamily: 'Inter, sans-serif', animations: { enabled: !matchMedia('(prefers-reduced-motion: reduce)').matches, speed: 400 } },
-      labels: ['Protein', 'Carbs', 'Fats'],
-      colors: ['#fef08a', '#4ade80', 'rgba(255,255,255,0.4)'],
-      stroke: { width: 0 },
-      plotOptions: {
-        pie: {
-          donut: {
-            size: '75%',
-            background: 'transparent',
-            labels: {
-              show: true,
-              total: {
-                show: true,
-                label: 'Daily kcal',
-                fontSize: '12px',
-                fontFamily: 'JetBrains Mono, monospace',
-                color: '#6B7280',
-                formatter: () => targetKcal.toLocaleString()
-              }
-            }
-          }
-        }
-      },
-      legend: { show: false },
-      dataLabels: { enabled: false },
-      tooltip: {
-        theme: 'dark',
-        style: { fontFamily: 'JetBrains Mono, monospace' },
-        y: { formatter: (val) => val + 'g' }
+      if (path === {{ url_for('main.login')|tojson }}) {
+        error.textContent = 'Your session expired. ';
+        const link = document.createElement('a');
+        link.href = response.url;
+        link.textContent = 'Sign in again';
+        error.append(link);
+      } else if (response.ok && path === new URL(form.action).pathname) {
+        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const token = doc.querySelector('[name=csrf_token]');
+        if (token) fields.csrf_token.value = token.value;
+        error.textContent = [...doc.querySelectorAll('[data-flash]')].map(node => node.textContent).join(' ')
+          || 'Check your details and try again.';
+      } else {
+        error.textContent = 'Could not save your plan. Please try again.';
       }
-    };
-    
-    if (window.ApexCharts) {
-      const chart = new ApexCharts(document.querySelector('#macroChart'), options);
-      chart.render();
+    } catch {
+      error.textContent = 'Could not confirm your plan. Check your connection and try again.';
     }
-  }
-
-  function finishOnboarding(button) {
-    if (button.disabled || !document.getElementById('onboardingForm').reportValidity()) return;
-    button.disabled = true;
-    button.textContent = 'Saving plan…';
-    // Sync state to hidden fields
-    document.getElementById('fieldGender').value = state.sex;
-    document.getElementById('fieldActivityLevel').value = state.activityLevel;
-    document.getElementById('fieldGoal').value = state.goal;
-    document.getElementById('fieldPace').value = state.pace;
-    document.getElementById('fieldEnv').value = envChoice;
-
-    // Report this device's UTC offset so the first weight log is stamped in
-    // the user's own wall clock (JS getTimezoneOffset convention, e.g. -330 for IST).
-    const tzInput = document.createElement('input');
-    tzInput.type = 'hidden';
-    tzInput.name = 'tz_offset';
-    tzInput.value = new Date().getTimezoneOffset();
-    document.getElementById('onboardingForm').appendChild(tzInput);
-
-    // Submit the form
-    document.getElementById('onboardingForm').submit();
-  }
-
-  // Initialize live stats on load
-  calcLiveStats();
+    setSaving(false);
+  });
+})();
 </script>
-
 </body>
 </html>

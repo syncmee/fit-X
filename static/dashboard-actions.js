@@ -1,5 +1,11 @@
 // Shared by the dashboard's server-rendered forms, including refreshed sections.
 const byId = id => document.getElementById(id);
+function connectionStatus() {
+  byId('offlineBanner').hidden = navigator.onLine;
+}
+window.addEventListener('online', connectionStatus);
+window.addEventListener('offline', connectionStatus);
+connectionStatus();
 
 function showToast(message, error = false, undo = null) {
   const toast = document.createElement('div');
@@ -8,6 +14,11 @@ function showToast(message, error = false, undo = null) {
   text.className = error ? 'flex-1 text-red-300' : 'flex-1 text-green';
   text.textContent = message;
   toast.append(text);
+  if (!undo && !error) {
+    // Keep controls reachable during rapid logs. Undo and errors stay actionable.
+    byId('toastStack').querySelector('.confirmation')?.remove();
+    toast.classList.add('confirmation');
+  }
 
   let timer;
   function close() {
@@ -28,13 +39,21 @@ function showToast(message, error = false, undo = null) {
     addButton('×').setAttribute('aria-label', 'Dismiss');
   }
   byId('toastStack').append(toast);
-  timer = setTimeout(() => { close(); undo?.commit(); }, undo || error ? 6500 : 3000);
+  timer = setTimeout(() => { close(); undo?.commit(); }, undo || error || message.length > 64 ? 6500 : 3000);
+  return close;
 }
 
 document.querySelectorAll('[data-toast]').forEach(el => showToast(el.textContent.trim(), el.classList.contains('text-red-200')));
 
 async function fetchJSON(url, options = {}) {
-  const response = await fetch(url, {...options, headers: {'X-Requested-With': 'fetch'}, cache: 'no-store'});
+  if (!navigator.onLine) throw new Error('Reconnect to continue. Nothing was sent.');
+  let response;
+  try {
+    response = await fetch(url, {...options, headers: {'X-Requested-With': 'fetch'}, cache: 'no-store'});
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw new Error('Connection interrupted. Check your log before trying again.');
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.ok) {
     throw new Error(data?.error || (response.status === 429 ? 'Too many requests. Try again shortly.' : 'Could not confirm the result. Check your connection and log.'));
@@ -59,6 +78,7 @@ const rows = byId('mealItems');
 let searchSequence = 0;
 const cancelMealVoice = window.bindDictation?.(byId('voiceMeal'), description, mealError);
 let previousFocus;
+let previewRequest;
 
 function mealScreen(panel) {
   cancelMealVoice?.();
@@ -75,14 +95,14 @@ function openMealModal(mealType = byId('mealTypeSelect').dataset.defaultMeal || 
   byId('mealTypeSelect').value = mealType;
   mealDialog.classList.add('active');
   mealScreen(byId('mealStart'));
-  // Leave the keyboard closed on touch screens so repeats stay within reach.
-  const focusTarget = matchMedia('(pointer: coarse)').matches ? byId('mealTypeSelect') : description;
-  focusTarget.focus({preventScroll: true});
+  description.focus({preventScroll: true});
   findFood('');
 }
 
 function closeMealModal() {
-  if (!mealDialog.classList.contains('active') || mealDialog.querySelector('form[aria-busy]')) return;
+  if (!mealDialog.classList.contains('active')) return;
+  if (previewRequest) previewRequest.abort();
+  else if (mealDialog.querySelector('form[aria-busy]')) return;
   ++searchSequence;
   cancelMealVoice?.();
   mealDialog.classList.remove('active');
@@ -226,17 +246,24 @@ document.addEventListener('submit', event => {
   async function commit() {
     let saved = false;
     try {
-      const data = await fetchJSON(form.action, {method: 'POST', body: payload});
+      if (form === preview) previewRequest = new AbortController();
+      const data = await fetchJSON(form.action, {method: 'POST', body: payload,
+        signal: form === preview ? previewRequest.signal : undefined});
+      if (form === preview && previewRequest.signal.aborted) return;
       if (form === preview) return reviewMeal(data.items);
       saved = true;
       const token = form.elements.namedItem('idempotency_key');
       if (token) token.value = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
       showToast(data.message || 'Saved');
-      await refreshDashboardData();
+      byId('toastStack').lastElementChild.classList.add('saved');
+      const refresh = refreshDashboardData();
+      if (!food) await refresh;
     } catch (error) {
+      if (error.name === 'AbortError' || (form === preview && previewRequest?.signal.aborted)) return;
       if (food) mealError(error);
       else showToast(error.message, true);
     } finally {
+      if (form === preview) previewRequest = null;
       unlock();
       if (saved && food) {
         preview.reset();

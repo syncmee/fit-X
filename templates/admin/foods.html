@@ -8,14 +8,14 @@
 </div>
 
 <form method="get" action="{{ url_for('admin.foods') }}" class="flex gap-2">
-  <input type="search" name="q" value="{{ q }}" placeholder="Search name…"
+  <input type="search" aria-label="Search foods" enterkeyhint="search" name="q" value="{{ q }}" placeholder="Search name…"
          class="flex-1 glass rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 outline-none focus:border-white/20">
   <button type="submit" class="grad-bg text-black text-xs font-bold px-4 rounded-lg">Search</button>
   {% if q %}<a href="{{ url_for('admin.foods') }}" class="glass rounded-lg px-3 py-2 text-xs text-gray-400 hover:text-white self-center">Clear</a>{% endif %}
 </form>
 
 <div class="glass rounded-xl overflow-x-auto">
-  <table class="w-full text-sm">
+  <table class="records w-full text-sm">
     <thead>
       <tr class="text-[10px] uppercase tracking-wider text-gray-500 border-b border-white/5">
         <th class="text-left font-semibold px-4 py-3">Name</th>
@@ -29,13 +29,13 @@
       {% for f in rows %}
       <tr class="border-b border-white/5 last:border-0">
         <td class="px-4 py-3 font-medium text-white">{{ f.name }}</td>
-        <td class="px-4 py-3 text-gray-400 text-xs">{{ f.serving }}</td>
-        <td class="px-4 py-3 text-right font-mono">{{ f.calories }}</td>
-        <td class="px-4 py-3 text-right font-mono text-gray-400">{{ f.protein }} / {{ f.carbs }} / {{ f.fats }}</td>
-        <td class="px-4 py-3 text-right whitespace-nowrap">
+        <td class="record-value px-4 py-3 text-gray-400 text-xs"><span class="record-label" aria-hidden="true">Serving</span><div>{{ f.serving }}</div></td>
+        <td class="record-value px-4 py-3 text-right font-mono"><span class="record-label" aria-hidden="true">kcal</span><div>{{ f.calories }}</div></td>
+        <td class="record-value px-4 py-3 text-right font-mono text-gray-400"><span class="record-label" aria-hidden="true">P / C / F g</span><div>{{ f.protein }} / {{ f.carbs }} / {{ f.fats }}</div></td>
+        <td class="record-actions px-4 py-3 text-right whitespace-nowrap">
           <a href="{{ url_for('admin.foods_edit', item_id=f.id) }}" class="text-xs text-gray-400 hover:text-white mr-3">Edit</a>
           <form method="post" action="{{ url_for('admin.foods_delete', item_id=f.id) }}" class="inline"
-                onsubmit="return confirm('Delete food {{ f.name }}?')">
+                data-confirm="Delete food {{ f.name }}?" onsubmit="return confirm(this.dataset.confirm)">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="text-xs text-gray-500 hover:text-red-400">Delete</button>
           </form>

@@ -3,44 +3,29 @@
   let selectedRange = '14d';
   const RANGE_SIZES = { '7d': 7, '14d': 14, '1m': 30 };
   window.fitxCharts = {};
-  const chartLabels = labels => window.innerWidth < 640 ? labels.map(l => String(l).split(' ')[0]) : labels;
-
-  // Keep placeholders separate from the measurements used for trends and tooltips.
-  function zeroPlot(key, options) {
-    const plot = document.createElement('div');
-    plot.className = 'zero-plot';
-    const value = document.createElement('strong');
-    const weight = key === 'weight' || key === 'extendedWeight';
-    value.textContent = weight ? '0 check-ins' : key === 'macros' ? '0 g'
-      : key === 'calorieNet' ? '0 kcal logged' : '0 min';
-    plot.append(value);
-    const axis = document.createElement('div');
-    axis.className = 'zero-axis';
-    const days = key === 'weight' && RANGE_SIZES[selectedRange];
-    const labels = weight ? [days ? (days - 1) + ' days ago' : 'Start', 'Today']
-      : options.xaxis?.categories || [];
-    for (const label of labels) {
-      const tick = document.createElement('span');
-      tick.textContent = label;
-      axis.append(tick);
-    }
-    return [plot, axis];
-  }
 
   function updateChart(key, id, options, hasData, action, handler) {
     const container = document.getElementById(id);
+    if (container.closest('.view-container').classList.contains('hidden')) return;
     const existing = window.fitxCharts[key];
     if (!hasData || !window.ApexCharts) {
       if (existing) existing.destroy();
       delete window.fitxCharts[key];
       container.classList.add('chart-empty');
       const label = document.createElement('p');
-      label.textContent = 'Chart unavailable';
+      label.textContent = hasData ? 'Chart unavailable' : {
+        weight: 'No check-ins in this period.',
+        volume: 'No completed sessions this week.',
+        weeklyMinutes: 'No completed sessions in the last 8 weeks.',
+        calorieNet: 'No meals logged this week.'
+      }[key];
       const button = document.createElement('button');
       button.className = 'text-green font-semibold';
       button.textContent = hasData ? 'Retry chart' : action;
       button.onclick = hasData ? retryCharts : handler;
-      container.replaceChildren(...(hasData ? [label] : zeroPlot(key, options)), button);
+      container.replaceChildren(label);
+      // Weight already has a permanent log button beside its heading.
+      if (hasData || key !== 'weight') container.append(button);
       return;
     }
     options.chart.animations = {enabled: false};
@@ -65,13 +50,6 @@
     document.head.appendChild(script);
   }
 
-  function promptCoach(prompt) {
-    if (!document.getElementById('chatWindow').classList.contains('active')) toggleChat();
-    const input = document.getElementById('coachInput');
-    if (!input.value) input.value = prompt;
-    input.focus();
-  }
-
   function setWeightRange(range) {
     selectedRange = range;
     document.querySelectorAll('.weight-range-btn').forEach(button => {
@@ -92,7 +70,7 @@
       labels.push(chartData.weight_labels[index]);
     });
     updateChart('weight', 'chart-weight', values.length && buildWeightOptions(values, labels),
-      values.length, 'Log weight', () => promptCoach('My weight is '));
+      values.length, 'Log weight', () => quickLog('weight'));
   }
 
   function buildWeightOptions(values, labels) {
@@ -100,7 +78,7 @@
     const points = GOAL_WEIGHT != null ? values.concat([GOAL_WEIGHT]) : values;
     const pad = Math.max((Math.max(...points) - Math.min(...points)) * 0.15, 0.4);
     return {
-      chart: { type: 'area', height: 256, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
+      chart: { type: 'area', height: 218, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
       series: [{ name: 'Weight', data: values }],
       markers: {size: values.length === 1 ? 5 : 0},
       colors: ['#4ade80'],
@@ -108,9 +86,9 @@
       fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0, stops: [0, 100] } },
       dataLabels: { enabled: false },
       grid: { borderColor: 'rgba(255,255,255,0.05)', strokeDashArray: 4, padding: { left: 10, right: 10 } },
-      xaxis: { categories: chartLabels(labels), labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, hideOverlappingLabels: true }, axisBorder: { show: false }, axisTicks: { show: false } },
-      yaxis: { min: Math.min(...points) - pad, max: Math.max(...points) + pad, labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val.toFixed(1) + 'kg' } },
-      tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' }, x: { show: false } },
+      xaxis: { categories: labels, tickAmount: Math.min(Math.max(1, labels.length - 1), window.innerWidth < 640 ? 3 : 6), labels: { rotate: 0, style: { colors: '#9CA3AF', fontFamily: 'JetBrains Mono', fontSize: '12px' }, hideOverlappingLabels: true }, axisBorder: { show: false }, axisTicks: { show: false } },
+      yaxis: { min: Math.min(...points) - pad, max: Math.max(...points) + pad, labels: { style: { colors: '#9CA3AF', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val.toFixed(1) + 'kg' } },
+      tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' } },
       annotations: GOAL_WEIGHT != null ? { yaxis: [{ y: GOAL_WEIGHT, borderColor: '#fef08a', strokeDashArray: 4, label: { text: 'Goal ' + GOAL_WEIGHT.toFixed(1), style: { color: '#0A0A0A', background: '#fef08a', fontFamily: 'JetBrains Mono', fontSize: '12px', fontWeight: 600 } } }] } : undefined
     };
   }
@@ -118,93 +96,46 @@
   function initCharts() {
   setWeightRange(selectedRange);
   const { week_minutes: weekMinutes, week_minute_labels: weekMinuteLabels,
-    today_totals: TODAY_TOTALS, week_net_labels: weekNetLabels, week_net_values: weekNetValues,
-    weight_values: WEIGHT_VALUES, weight_labels: WEIGHT_LABELS, goal_weight: GOAL_WEIGHT,
+    week_net_labels: weekNetLabels, week_net_values: weekNetValues,
     weeks_history_labels: weeksHistoryLabels, weeks_history_minutes: weeksHistoryMinutes } = chartData;
-  const activityPrompt = () => promptCoach('Schedule a workout ');
+  const activityPrompt = () => quickLog('schedule');
   const volOpts = {
-    chart: { type: 'bar', height: 224, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', sparkline: { enabled: false } },
+    chart: { type: 'bar', height: 150, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', sparkline: { enabled: false } },
     series: [{ name: 'Minutes', data: weekMinutes }],
     colors: ['#4ade80'],
     plotOptions: { bar: { columnWidth: '45%', borderRadius: 6 } },
     dataLabels: { enabled: false },
     grid: { show: false, padding: { left: -10, right: 0, top: -20, bottom: -10 } },
-    xaxis: { categories: weekMinuteLabels, labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
+    xaxis: { categories: weekMinuteLabels, labels: { style: { colors: '#9CA3AF', fontFamily: 'JetBrains Mono', fontSize: '12px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
     yaxis: { show: false },
     tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' }, x: { show: false }, marker: { show: false } }
   };
   updateChart('volume', 'chart-volume', volOpts, weekMinutes.some(Boolean), 'Plan a workout', activityPrompt);
 
-  // 3. Nutrition Macro Donut — today's real totals
-  const macroOpts = {
-    chart: { type: 'donut', height: 256, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-    series: [TODAY_TOTALS.protein, TODAY_TOTALS.carbs, TODAY_TOTALS.fats],
-    labels: ['Protein', 'Carbs', 'Fats'],
-    colors: ['#fef08a', '#4ade80', 'rgba(255,255,255,0.4)'],
-    stroke: { width: 0 },
-    plotOptions: {
-      pie: {
-        donut: {
-          size: '75%',
-          background: 'transparent',
-          labels: {
-            show: true,
-            total: { show: true, label: 'Total kcal', fontSize: '12px', fontFamily: 'JetBrains Mono', color: '#6B7280', formatter: () => TODAY_TOTALS.calories.toLocaleString() }
-          }
-        }
-      }
-    },
-    legend: { position: 'bottom', labels: { colors: '#9CA3AF', fontFamily: 'JetBrains Mono', fontSize: '12px' }, markers: { width: 8, height: 8 } },
-    dataLabels: { enabled: false },
-    tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' }, y: { formatter: (val) => val + 'g' } }
-  };
-  updateChart('macros', 'chart-nutrition-macros', macroOpts, macroOpts.series.some(Boolean), 'Log food', () => openMealModal());
-
-  // 4. Weekly Calorie Net — real intake minus target
+  // Weekly Calorie Net — real intake minus target
   const calorieNetOpts = {
-    chart: { type: 'bar', height: 256, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
+    chart: { type: 'bar', height: 218, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
     series: [{ name: 'Net Calories', data: weekNetValues }],
     colors: ['#4ade80'],
     plotOptions: { bar: { colors: { ranges: [{ from: -10000, to: 0, color: '#4ade80' }, { from: 1, to: 10000, color: '#fef08a' }] }, columnWidth: '45%', borderRadius: 6 } },
     dataLabels: { enabled: false },
     grid: { borderColor: 'rgba(255,255,255,0.05)', strokeDashArray: 4, padding: { left: 10, right: 10 } },
-    xaxis: { categories: weekNetLabels, labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
-    yaxis: { labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val + ' kcal' } },
+    xaxis: { categories: weekNetLabels, labels: { style: { colors: '#9CA3AF', fontFamily: 'JetBrains Mono', fontSize: '12px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
+    yaxis: { labels: { style: { colors: '#9CA3AF', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val + ' kcal' } },
     tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' }, x: { show: false } }
   };
   updateChart('calorieNet', 'chart-calorie-net', calorieNetOpts, weekNetValues.some(value => value != null), 'Log food', () => openMealModal());
 
-  // 5. Progress Weight Chart — all real check-ins
-  const goalSeries = GOAL_WEIGHT != null ? WEIGHT_VALUES.map(() => GOAL_WEIGHT) : [];
-  const extWeightOpts = {
-    markers: {size: WEIGHT_VALUES.length === 1 ? 5 : 0},
-    chart: { type: 'area', height: 288, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
-    series: [
-      { name: 'Weight', data: WEIGHT_VALUES },
-      ...(goalSeries.length ? [{ name: 'Goal', data: goalSeries }] : [])
-    ],
-    colors: ['#4ade80', 'rgba(254,240,138,0.5)'],
-    stroke: { curve: 'smooth', width: [3, 2], dashArray: [0, 4] },
-    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0, stops: [0, 100] } },
-    dataLabels: { enabled: false },
-    grid: { borderColor: 'rgba(255,255,255,0.05)', strokeDashArray: 4, padding: { left: 10, right: 10 } },
-    xaxis: { categories: chartLabels(WEIGHT_LABELS), labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, hideOverlappingLabels: true }, axisBorder: { show: false }, axisTicks: { show: false } },
-    yaxis: { labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val.toFixed(1) + 'kg' } },
-    tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' } },
-    legend: { show: false }
-  };
-  updateChart('extendedWeight', 'chart-extended-weight', extWeightOpts, WEIGHT_VALUES.length, 'Log weight', () => promptCoach('My weight is '));
-
-  // 6. Weekly Active Minutes — completed sessions, last 8 weeks
+  // Weekly Active Minutes — completed sessions, last 8 weeks
   const weeklyMinutesOpts = {
-    chart: { type: 'bar', height: 288, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
+    chart: { type: 'bar', height: 196, toolbar: { show: false }, fontFamily: 'Inter, sans-serif', background: 'transparent' },
     series: [{ name: 'Minutes', data: weeksHistoryMinutes }],
     colors: ['#4ade80'],
     plotOptions: { bar: { columnWidth: '45%', borderRadius: 6 } },
     dataLabels: { enabled: false },
     grid: { borderColor: 'rgba(255,255,255,0.05)', strokeDashArray: 4, padding: { left: 10, right: 10 } },
-    xaxis: { categories: weeksHistoryLabels, labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
-    yaxis: { labels: { style: { colors: '#6B7280', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val + 'm' } },
+    xaxis: { categories: weeksHistoryLabels, labels: { style: { colors: '#9CA3AF', fontFamily: 'JetBrains Mono', fontSize: '12px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
+    yaxis: { labels: { style: { colors: '#9CA3AF', fontFamily: 'JetBrains Mono', fontSize: '12px' }, formatter: (val) => val + 'm' } },
     tooltip: { theme: 'dark', style: { fontFamily: 'JetBrains Mono' } }
   };
   updateChart('weeklyMinutes', 'chart-weekly-minutes', weeklyMinutesOpts, weeksHistoryMinutes.some(Boolean), 'Plan a workout', activityPrompt);

@@ -1,0 +1,272 @@
+{% macro nutrients() %}
+<div class="nutrients">
+  {% for key, title in [('protein','Protein'), ('carbs','Carbs'), ('fats','Fat')] %}
+    {% set used = today_totals[key] %}
+    {% set goal = macro_targets[key] %}
+    <div>
+      <span>{{ title }}</span>
+      <div class="meter"><i style="width:{{ [used * 100 / goal,100]|min if goal else 0 }}%"></i></div>
+      <b>{{ used }}</b> / {{ goal }} g
+    </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro hydration(amount) %}
+<form method="post" action="{{ url_for('dashboard.water_add') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="idempotency_key" value="{{ idempotency_key() }}">
+  <input type="hidden" name="amount_ml" value="{{ amount }}">
+  <button type="submit" class="secondary-action" aria-label="Log {{ amount }} ml of water">+ {{ amount ~ ' ml' if amount < 1000 else '1 L' }}</button>
+</form>
+{% endmacro %}
+
+<div id="view-dashboard" class="view-container pane">
+  <div class="overview">
+    <section id="stat-grid" class="panel energy">
+      <div class="fuel">
+        <div class="budget">
+          <div class="line-label">{{ symbol('meal',18) }} Calories</div>
+          <p><strong>{{ "{:,}".format(intake_today - calories if intake_over else intake_remaining) }}</strong> kcal {{ 'over' if intake_over else 'left' }}</p>
+          <span class="subtle">{{ "{:,}".format(intake_today) }} of {{ "{:,}".format(calories) }} kcal eaten</span>
+        </div>
+        <div class="dial">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <defs><linearGradient id="ring" x2="1" y2=".8"><stop stop-color="#fef08a"/><stop offset="1" stop-color="#4ade80"/></linearGradient></defs>
+            <circle cx="60" cy="60" r="53" fill="none" stroke="#303632" stroke-width="10"/>
+            {% if intake_pct %}<circle cx="60" cy="60" r="53" fill="none" stroke="url(#ring)" stroke-width="10" pathLength="100" stroke-dasharray="{{ intake_pct }} 100" transform="rotate(-90 60 60)" stroke-linecap="round"/>{% endif %}
+            <circle cx="60" cy="60" r="42" fill="none" stroke="#79837b" stroke-width="3" pathLength="60" stroke-dasharray=".2 .8"/>
+          </svg>
+          <b>{{ (intake_today * 100 / calories)|round|int if calories else 0 }}%</b>
+        </div>
+      </div>
+      {{ nutrients() }}
+      <button class="fit-primary" {% if today_action == 'meal' %}id="todayAction" data-action="meal"{% endif %} onclick="openMealModal()">{{ symbol('plus') }} Log meal</button>
+      <div class="water-line">
+        <button class="line-label" {% if today_action == 'water' %}id="todayAction" data-action="water"{% endif %} onclick="takeNextStep('water')">
+          {{ symbol('water') }} Water <span>{{ water_today_l }} / {{ water_goal_l }} L</span>
+        </button>
+        {{ hydration(250) }}
+      </div>
+    </section>
+    <div class="home-side">
+      <div id="dashboard-weight-header" class="metrics">
+        <button class="panel metric" onclick="quickLog('weight')" aria-label="Log weight{% if current_user.weight is not none %}, currently {{ weight_display }} kg{% endif %}">
+          <span class="line-label">{{ symbol('scale') }} Weight {{ symbol('plus',18) }}</span>
+          {% if current_user.weight is not none %}<span><b>{{ weight_display }}</b> kg</span>{% endif %}
+          <span class="subtle">{{ 'Goal ' ~ goal_weight ~ ' kg' if goal_weight is not none and current_user.weight is not none else 'Log weight' }}</span>
+        </button>
+        <button class="panel metric" onclick="switchView('challenges')" aria-label="Streak, {{ streak }} days. Open quests">
+          <span class="line-label">{{ symbol('streak') }} Streak {{ symbol('next',16) }}</span>
+          <span><b>{{ streak }}</b> {{ 'day' if streak == 1 else 'days' }}</span>
+          <span class="week-dots" aria-label="Last seven weight check-ins">{% for logged in streak_week %}<i class="{{ 'logged' if logged }}"></i>{% endfor %}</span>
+        </button>
+      </div>
+      <section id="today-plan-card">
+        <h2>Next workout</h2>
+        <button class="panel session-link" {% if today_action == 'workout' %}id="todayAction" data-action="workout"{% endif %}
+                onclick="{{ "switchView('workouts')" if next_workout else "quickLog('schedule')" }}">
+          <span class="session-icon">{{ symbol('training' if next_workout else 'calendar',24) }}</span>
+          <span><b>{{ next_workout.title if next_workout else 'Schedule a workout' }}</b>
+          <span class="subtle">{{ (next_workout_label ~ ' · ' ~ next_workout.duration_minutes ~ ' min') if next_workout else 'Choose an activity and time' }}</span></span>
+          {{ symbol('next',18) }}
+        </button>
+      </section>
+    </div>
+  </div>
+  <section>
+    <div class="between" id="activity-header">
+      <h2>This week</h2>
+      <button class="text-action" {% if today_action == 'review' %}id="todayAction" data-action="review"{% endif %} onclick="switchView('progress')">{{ week_activity.total_minutes }} min {{ symbol('next',16) }}</button>
+    </div>
+    <div id="chart-volume"></div>
+  </section>
+</div>
+
+<div id="view-nutrition" class="view-container hidden pane">
+  <div class="overview">
+    <div class="meal-side">
+      <section id="macro-targets-card" class="panel">
+        <div class="between"><h2>Nutrition</h2><span class="subtle">{{ intake_today }} / {{ calories }} kcal</span></div>
+        {{ nutrients() }}
+      </section>
+      <section id="water-card" class="panel">
+        <div class="between"><h2 class="line-label">{{ symbol('water') }} Water</h2><span>{{ water_today_l }} / {{ water_goal_l }} L</span></div>
+        <div class="meter"><i style="width:{{ water_pct }}%"></i></div>
+        <div class="water-buttons">{% for ml in [250,500,1000] %}{{ hydration(ml) }}{% endfor %}</div>
+      </section>
+    </div>
+    <section>
+      <h2>Food diary</h2>
+      <div id="meals-grid">
+        {% for meal_type, meal_title in meal_meta %}
+        <div class="diary-group">
+          <div class="between">
+            <h3>{{ meal_title }}</h3>
+            <span class="subtle">{{ meal_type_totals.get(meal_type,0) }} kcal</span>
+            <button class="add-item" onclick="openMealModal('{{ meal_type }}')" aria-label="Add food to {{ meal_title }}">{{ symbol('plus') }}</button>
+          </div>
+          {% for entry in meals_by_type[meal_type] %}
+          <div class="between diary-item">
+            <div><b>{{ entry.name }}</b>
+              <div class="subtle">{{ entry.calories }} kcal · {{ entry.protein }}g P · {{ entry.carbs }}g C · {{ entry.fats }}g F</div>
+            </div>
+            <form method="post" action="{{ url_for('dashboard.meals_delete', entry_id=entry.id) }}" data-undo>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="icon-action" aria-label="Remove {{ entry.name }}">{{ symbol('close',18) }}</button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+  <section>
+    <div id="calorie-header"><h2>Weekly calorie balance</h2><p class="subtle">Daily intake minus your {{ calories }} kcal target</p></div>
+    <div id="chart-calorie-net"></div>
+  </section>
+</div>
+
+<div id="view-workouts" class="view-container hidden pane">
+  <div class="workout-buttons">
+    <button class="fit-primary" onclick="quickLog('workout')">{{ symbol('plus') }} Log workout</button>
+    <button class="secondary-action" onclick="quickLog('schedule')">{{ symbol('calendar') }} Schedule</button>
+  </div>
+  <section class="panel">
+    <div class="between" id="week-strip-header"><h2>This week</h2>
+      <span class="subtle">{% if weekly_workout_count %}{{ week_activity.done_count }}/{{ weekly_workout_count }} done{% else %}No sessions yet{% endif %}</span>
+    </div>
+    <div id="week-strip">
+    {% for day in week_strip %}
+      <div class="day-card {{ day.state }}" {% if day.is_today %}aria-current="date"{% endif %} title="{{ day.title or day.day_label }}{% if day.extra_count %} +{{ day.extra_count }}{% endif %}">
+        <span>{{ day.day_label[:1] }}</span><b>{{ day.date_label }}</b>
+        {% if day.state == 'done' %}{{ symbol('check',15) }}{% elif day.state in ('today','planned') %}{{ symbol('training',15) }}{% else %}<i></i>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+    <div class="training-stats" id="workout-week-stats">
+      <div><b>{{ week_activity.total_minutes }}</b> min<span>Active time</span></div>
+      <div><b>{{ week_activity.total_burned }}</b> kcal<span>Est. burn</span></div>
+      <div><b>{{ week_activity.avg_duration }}</b> min<span>Avg. session</span></div>
+    </div>
+  </section>
+  <div class="overview">
+    <section id="session-queue">
+      <h2>Upcoming</h2>
+      {% for workout in upcoming_workouts %}
+      <article class="panel">
+        <h3>{{ workout.title }}</h3>
+        <p class="subtle">{{ workout.scheduled_for.strftime('%a, %b %d · %I:%M %p') }} · {{ workout.duration_minutes }} min</p>
+        {% if workout.calories_burned %}<p class="subtle">Estimated burn {{ workout.calories_burned }} kcal</p>{% endif %}
+        <div class="workout-buttons">
+          <button class="secondary-action" aria-controls="edit-session-{{ workout.id }}" aria-expanded="false" onclick="this.setAttribute('aria-expanded', !document.getElementById(this.getAttribute('aria-controls')).classList.toggle('hidden'))"><span>EDIT</span></button>
+          <form method="POST" action="{{ url_for('dashboard.workout_done', workout_id=workout.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="fit-primary" type="submit"><span>MARK DONE</span></button>
+          </form>
+        </div>
+        <div id="edit-session-{{ workout.id }}" class="hidden mt-3 w-full sm:w-72 sm:ml-auto glass rounded-xl border border-white/10 p-3" style="color-scheme: dark;">
+              <form method="POST" action="{{ url_for('dashboard.workout_edit', workout_id=workout.id) }}" class="space-y-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="text-xs font-mono uppercase tracking-wider text-gray-500">Move session</div>
+                <div class="grid grid-cols-1 gap-2">
+                  <input aria-label="Date" type="date" name="date" value="{{ workout.scheduled_for.strftime('%Y-%m-%d') }}" required
+                         class="w-full bg-bg3 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-white/30">
+                  <input aria-label="Time" type="time" name="time" value="{{ workout.scheduled_for.strftime('%H:%M') }}" required
+                         class="w-full bg-bg3 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-white/30">
+                </div>
+                <div class="flex justify-end">
+                  <button type="submit" class="grad-bg text-black text-xs font-mono font-bold px-3 py-1.5 rounded-lg hover:opacity-90 transition">
+                    SAVE
+                  </button>
+                </div>
+              </form>
+              <form method="POST" action="{{ url_for('dashboard.workout_delete', workout_id=workout.id) }}"
+                    class="mt-2 pt-2 border-t border-white/5"
+                    data-undo>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="text-xs font-mono text-gray-500 hover:text-red-400 transition">
+                  Remove session
+                </button>
+              </form>
+            </div>
+
+          {% set session_plan = upcoming_plans.get(workout.id) %}
+          {% if session_plan %}
+          <details class="mt-3 border-t border-white/5 pt-2">
+            <summary class="between text-sm text-gray-400">
+              Workout plan · {{ session_plan.blocks|length }} blocks {{ symbol('next',16) }}
+            </summary>
+            <div class="mt-3 space-y-2">
+              {% for block in session_plan.blocks %}
+              <div class="bg-black/20 rounded-lg p-3 border border-white/5">
+                <div class="text-xs font-mono uppercase text-green mb-2">{{ block.block }}</div>
+                {% for exercise in block.exercises %}
+                <div class="flex gap-2 items-center mb-2">
+                  <div class="text-xs text-gray-300 leading-tight">
+                    <span class="font-semibold text-white">{{ exercise.name }}</span>
+                    <span class="block text-gray-500 text-xs">{{ exercise.dose }}</span>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+              {% endfor %}
+            </div>
+          </details>
+          {% endif %}
+      </article>
+      {% else %}
+      <p class="subtle">No sessions scheduled. Use Schedule to plan one.</p>
+      {% endfor %}
+    </section>
+    <section>
+      <h2>Recent workouts</h2>
+      {% for workout in recent_completed %}
+      <div class="between history-row">
+        <div><h3>{{ workout.title }}</h3><p class="subtle">{{ workout.scheduled_for.strftime('%b %d') }}{% if workout.calories_burned %} · {{ workout.calories_burned }} kcal{% endif %}</p></div>
+        <span>{{ workout.duration_minutes }} min</span>
+      </div>
+      {% else %}<p class="subtle">Completed workouts will appear here.</p>{% endfor %}
+    </section>
+  </div>
+</div>
+
+<div id="view-progress" class="view-container hidden pane">
+  <section class="panel">
+    <div id="progress-weight-header">
+      <div class="between"><h2>Weight trend</h2><button class="text-action" onclick="quickLog('weight')">{{ symbol('plus',16) }} Log weight</button></div>
+      {% if current_user.weight is not none %}<p><strong>{{ weight_display }}</strong> kg {% if goal_weight is not none %}<span class="subtle"> · Goal {{ goal_weight }} kg · {{ goal_progress }}%</span>{% endif %}</p>{% endif %}
+      <div class="range-row">
+        {% for range, label in [('7d','7D'),('14d','14D'),('1m','1M'),('all','All')] %}
+        <button class="weight-range-btn" data-range="{{ range }}" onclick="setWeightRange(this.dataset.range)">{{ label }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div id="chart-weight"></div>
+  </section>
+  <div class="overview">
+    <section><h2>Weekly active minutes</h2><span class="subtle">Completed sessions over 8 weeks</span><div id="chart-weekly-minutes"></div></section>
+    <div id="adherence-card">
+      <section class="summary-lines">
+        <div class="between"><h3>7-day average</h3><span>{{ trend_avg ~ ' kg' if trend_avg is not none else 'No check-ins' }}</span></div>
+        <div class="between"><h3>BMI · {{ bmi if bmi else '—' }}</h3><span class="{{ bmi_status_class }}">{{ bmi_status_label }}</span></div>
+        <p class="subtle">{{ bmi_detail }}</p>
+      </section>
+      <h2>Consistency</h2><p class="subtle">Last 12 weeks</p>
+      {% if heatmap_levels | sum %}
+      {% set categories = ['No logs','Meals','Weight','Both'] %}
+      <div class="log-grid" role="img" aria-label="Last 84 days, {{ heatmap_levels.count(1) }} meals only, {{ heatmap_levels.count(2) }} weight only, {{ heatmap_levels.count(3) }} both">
+        {% for level in heatmap_levels %}
+          <span class="{{ heatmap_colors[level] }}" title="{{ 'Today' if loop.last else loop.revindex0 ~ ' days ago' }} · {{ categories[level] }}"></span>
+        {% endfor %}
+      </div>
+      <div class="log-legend subtle">
+        {% for label in categories %}<span><i class="{{ heatmap_colors[loop.index0] }}"></i>{{ label }}</span>{% endfor %}
+      </div>
+      {% else %}
+      <button class="text-green text-sm" onclick="openMealModal()">Log a meal to start tracking</button>
+      {% endif %}
+    </div>
+  </div>
+</div>

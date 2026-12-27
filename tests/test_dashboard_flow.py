@@ -287,6 +287,26 @@ class SignupFlowTest(AppContextTestCase):
             action="signup", name=name, email=email, password="Test12345", csrf_token="test-token",
         ))
 
+    def test_enhanced_entry_forms_return_next_page_without_redirect(self):
+        headers = {"X-Requested-With": "fetch"}
+        credentials = dict(email="alex@test.dev", password="Test12345", csrf_token="test-token")
+        result = self.client.post("/login", headers=headers, data=dict(
+            credentials, action="signup", name="Alex",
+        ))
+        self.assertEqual(result.get_json(), {"ok": True, "destination": "/onboarding"})
+        result = self.client.post("/onboarding", headers=headers, data={
+            "gender": "female", "age": 31, "height": 168, "weight": 65,
+            "activity-level": "moderate", "goal": "maintain", "target_weight": 65,
+            "pace": 2, "csrf_token": "test-token",
+        })
+        self.assertEqual(result.get_json(), {"ok": True, "destination": "/dashboard"})
+        self.assertEqual(WeightLog.query.one().weight, 65)
+        self.client.get("/logout")
+        with self.client.session_transaction() as session:
+            session["_csrf_token"] = "test-token"
+        result = self.client.post("/login", headers=headers, data=credentials)
+        self.assertEqual(result.get_json(), {"ok": True, "destination": "/dashboard"})
+
     def test_taken_name_and_email_on_different_accounts(self):
         make_user(self.app, name="first")
         make_user(self.app, name="second")

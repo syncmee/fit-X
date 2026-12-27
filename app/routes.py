@@ -83,6 +83,14 @@ def legacy_test_page():
     return redirect(url_for("main.homepage"))
 
 
+def _entry_destination(endpoint: str):
+    """Let enhanced forms navigate once, without fetching the next page first."""
+    destination = url_for(endpoint)
+    if request.method == "POST" and request.headers.get("X-Requested-With") == "fetch":
+        return {"ok": True, "destination": destination}
+    return redirect(destination)
+
+
 @main_bp.route("/login", methods=["GET", "POST"])
 # POST only: rendering the form should not consume an IP's attempt budget.
 @limiter.limit("10 per minute", methods=["POST"]) if limiter is not None else (lambda view: view)
@@ -91,8 +99,8 @@ def login():
         # A remembered/restored session must not skip onboarding — finishing it
         # is the only thing standing between the user and a null profile.
         if not current_user.onboarding:
-            return redirect(url_for("main.onboarding"))
-        return redirect(url_for("dashboard.dashboard"))
+            return _entry_destination("main.onboarding")
+        return _entry_destination("dashboard.dashboard")
 
     active_section = "signin"
 
@@ -137,7 +145,7 @@ def login():
 
             login_user(new_user, remember=True)
             session.permanent = True
-            return redirect(url_for("main.onboarding"))
+            return _entry_destination("main.onboarding")
 
         cleaned_data, errors = validate_login_form(request.form)
         if errors:
@@ -172,9 +180,9 @@ def login():
         clear_login_failures(cleaned_data["email"])
 
         if not user.onboarding:
-            return redirect(url_for("main.onboarding"))
+            return _entry_destination("main.onboarding")
 
-        return redirect(url_for("dashboard.dashboard"))
+        return _entry_destination("dashboard.dashboard")
 
     return render_template("login.html", active_section=active_section)
 
@@ -315,7 +323,7 @@ def onboarding():
 
         db.session.commit()
         flash("Your profile is ready. Welcome to your dashboard.", "success")
-        return redirect(url_for("dashboard.dashboard"))
+        return _entry_destination("dashboard.dashboard")
 
     return render_template("onboarding.html")
 

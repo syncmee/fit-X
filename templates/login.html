@@ -2,10 +2,8 @@
 <html lang="en">
 <head>
 <style>html,body{background:#0A0A0A}</style>
-<script>try { if (sessionStorage.getItem('fitxSeen')) document.write('<style>#appLoader{display:none!important}</style>'); } catch(e){}</script>
-<link rel="preload" as="image" href="/static/branding/logo_transparent.png">
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>fiT-X — Sign in</title>
 {% set seo_description = "Sign in to fiT-X to see today's adjusted calorie targets, your weekly trend and your next scheduled workout." %}
 {% set seo_title = "fiT-X — Sign in" %}
@@ -29,7 +27,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" href="/static/splash/v2/ios-1125x2436.png">
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/static/splash/v2/ios-750x1334.png">
 <link rel="manifest" href="/static/manifest.json">
-<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});</script>
+{% include "_pwa.html" %}
 <meta name="theme-color" content="#0A0A0A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -41,435 +39,335 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="/static/css/app.css?v={{ STATIC_V }}">
 
+{% include '_entry_styles.html' %}
 <style>
-  :root {
-    --bg: #0A0A0A;
-    --bg-2: #0E0E0E;
-    --border: rgba(255,255,255,0.08);
-    --border-strong: rgba(255,255,255,0.14);
-    --text: #F5F5F5;
-    --muted: #9CA3AF;
-    --yellow: #fef08a;
-    --green: #4ade80;
-    --grad: linear-gradient(135deg, #fef08a 0%, #4ade80 100%);
+  .access {
+    display: flex;
+    flex-direction: column;
+    margin: 0 auto;
+    width: min(100%, 460px);
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(52px, env(safe-area-inset-top) + 8px) 16px max(30px, env(safe-area-inset-bottom) + 8px);
   }
-
-  * { -webkit-font-smoothing: antialiased; }
-  html, body { height: 100%; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Inter', sans-serif;
-    overflow: hidden; /* Prevent body scroll */
+  .access header { display: flex; align-items: center; justify-content: space-between; }
+  .close-access, .password-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--muted);
+    border-radius: 12px;
   }
-
-  .font-mono { font-family: 'JetBrains Mono', monospace; }
-  .tracking-tighter-2 { letter-spacing: -0.04em; }
-
-  .grad-text {
-    background: var(--grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
+  .runner { margin-inline: -16px; height: clamp(80px, 25dvh - 90px, 140px); position: relative; }
+  .runner svg { width: 100%; height: 100%; }
+  .runner img { position: absolute; width: 88px; right: 11.5%; bottom: 30%; }
+  .access h1 { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -.045em; margin: 0 0 24px; }
+  .access[data-mode="signup"] h1 { margin-top: 22px; }
+  .access[data-mode="signup"] .runner { display: none; }
+  .access .fit-label { margin-bottom: 8px; }
+  .field-block { margin-bottom: 16px; }
+  .access[data-mode="signup"] .field-block { margin-bottom: 12px; }
+  .password-field { position: relative; }
+  #passwordInput { padding-right: 52px; }
+  .password-toggle { position: absolute; right: 4px; top: 4px; }
+  .password-toggle[aria-pressed="false"] .eye-slash { display: none; }
+  .access :is(input, button, a) { scroll-margin-block: 16px; }
+  .access .fit-field::placeholder { color: var(--muted); }
+  .access .fit-field[aria-invalid="true"] { border-color: var(--error); }
+  .access .fit-field:focus { border-color: var(--green); }
+  .hint, .feedback { color: var(--muted); font-size: 14px; line-height: 20px; margin-top: 8px; }
+  .feedback { font-weight: 500; color: var(--error); }
+  .feedback:empty { display: none; }
+  .feedback[data-type="warning"] { color: var(--yellow); }
+  .feedback[data-type="success"] { color: var(--green); }
+  #submitBtn { margin-top: 24px; }
+  .access[data-mode="signup"] #submitBtn { margin-top: 20px; }
+  .fitx-app .access #submitBtn:disabled:not([data-state="offline"]) { background: var(--green); color: var(--bg); opacity: 1; }
+  .access #submitBtn[data-state="offline"] { background: var(--raised); color: var(--muted); cursor: not-allowed; opacity: 1; }
+  .access [aria-disabled="true"] { opacity: .65; cursor: not-allowed; }
+  .or { display: flex; align-items: center; gap: 18px; height: 64px; color: var(--muted); font-size: 14px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: #303431; }
+  .switch-mode, .access footer { text-align: center; color: var(--muted); font-size: 15px; line-height: 20px; }
+  .switch-mode { margin-block: 12px; }
+  .switch-mode button { color: var(--green); font-weight: 600; }
+  .access footer { margin-top: auto; padding-top: 4px; font-size: 14px; }
+  .access footer a { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; color: var(--text); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+  .access footer p { margin-bottom: -6px; }
+  .access [hidden] { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .feedback[data-type="error"]:not(:empty) { animation: auth-nudge 180ms ease-out; }
+    @keyframes auth-nudge {
+      25% { transform: translateX(-3px); }
+      65% { transform: translateX(3px); }
+    }
   }
-  .grad-bg { background: var(--grad); }
-
-  .glass {
-    background: rgba(20,20,20,0.55);
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
-    border: 1px solid var(--border);
+  @media (max-height: 759px) {
+    .runner { display: none; }
+    .access { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+    .access[data-mode="signup"] h1 { margin-top: 0; }
+    .switch-mode { margin-block: 2px 12px; }
   }
-  .glass-strong {
-    background: rgba(15,15,15,0.75);
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    border: 1px solid var(--border-strong);
+  @media (max-height: 620px) {
+    .access { padding-top: max(8px, env(safe-area-inset-top)); }
+    .or { height: 44px; }
   }
-
-  .grid-bg {
-    background-image:
-      linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
-    background-size: 64px 64px;
+  @media (min-width: 768px) {
+    .access { min-height: min(100dvh, 920px); }
+    .runner { margin-inline: 0; }
   }
-
-  .login-img {
-    background:
-      linear-gradient(to right, rgba(10,10,10,0.5) 0%, rgba(10,10,10,0.95) 100%),
-      linear-gradient(to bottom, rgba(10,10,10,0.3) 0%, transparent 50%, rgba(10,10,10,0.9) 100%),
-      url('https://images.unsplash.com/photo-1534258936925-c58bed479fcb?q=80&w=1600&auto=format&fit=crop') center/cover no-repeat;
-    filter: contrast(1.1) brightness(0.8) saturate(0.6);
-  }
-
-  .pulse-dot {
-    position: relative;
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: var(--green);
-  }
-  .pulse-dot::after {
-    content: '';
-    position: absolute;
-    inset: -4px;
-    border-radius: 50%;
-    background: var(--green);
-    opacity: 0.4;
-    animation: pulse 2s ease-out infinite;
-  }
-  @keyframes pulse {
-    0% { transform: scale(0.8); opacity: 0.6; }
-    100% { transform: scale(2.4); opacity: 0; }
-  }
-
-  .input-field {
-    background: rgba(0,0,0,0.4);
-    border: 1px solid rgba(255,255,255,0.1);
-    transition: all 0.2s;
-  }
-  .input-field:focus {
-    outline: none;
-    border-color: var(--green);
-    background: rgba(0,0,0,0.6);
-    box-shadow: 0 0 0 3px rgba(74,222,128,0.1);
-  }
-
-  .btn-shine {
-    position: relative;
-    overflow: hidden;
-  }
-  .btn-shine::after {
-    content: '';
-    position: absolute;
-    top: 0; left: -100%;
-    width: 60%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
-    transition: left 0.6s;
-  }
-  @media (hover: hover) and (pointer: fine) { .btn-shine:hover::after { left: 120%; } }
-
-  ::-webkit-scrollbar { width: 4px; height: 4px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
-  ::selection { background: rgba(74,222,128,0.3); color: #fff; }
-
-  .tab-btn { transition: all 0.2s; }
-  .tab-btn.active {
-    color: #fff;
-    background: rgba(255,255,255,0.05);
-  }
-
 </style>
 </head>
-<body class="fitx-app bg-bg text-white antialiased h-dvh flex flex-col">
-<div id="appLoader" style="position:fixed;inset:0;z-index:99999;background:#0A0A0A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding-bottom:10vh">
-  <style>
-    @keyframes appLoaderSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
-    @media (prefers-reduced-motion: reduce) { #appLoaderBar { width: 40% !important; animation: none !important; transform: none !important; } }
-  </style>
-  <img src="/static/branding/logo_transparent.png" alt="fiT-X" width="160" height="160" style="width:160px;height:160px">
-  <div style="width:120px;height:3px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden"><div id="appLoaderBar" style="width:100%;height:100%;border-radius:inherit;background:linear-gradient(135deg,#fef08a,#4ade80);animation:appLoaderSlide 1.1s ease-in-out infinite"></div></div>
-</div>
-<script>
-  (function () {
-    var removeLoader = function () {
-      var loader = document.getElementById('appLoader');
-      if (!loader || loader.dataset.closing) return;
-      loader.dataset.closing = 'true';
-      loader.style.pointerEvents = 'none';
-      try { sessionStorage.setItem('fitxSeen', '1'); } catch (e) {}
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        loader.remove();
-        return;
-      }
-      loader.style.transition = 'opacity 250ms ease';
-      loader.style.opacity = '0';
-      setTimeout(function () { loader.remove(); }, 250);
-    };
-    window.addEventListener('DOMContentLoaded', function () {
-      removeLoader();
-    }, { once: true });
-    setTimeout(removeLoader, 4000);
-  })();
-</script>
-
-<!-- Top Nav -->
-<nav class="flex-shrink-0 h-16 glass-strong border-b border-white/5 z-50">
-  <div class="max-w-[1400px] mx-auto px-6 lg:px-10 h-full flex items-center justify-between">
-    <a href="/" class="flex items-center group">
-      <span class="font-bold text-lg tracking-tighter-2">fiT<span class="grad-text">-X</span></span>
+{% set signup = active_section == 'signup' %}
+<body class="fitx-app">
+<main class="access" data-mode="{{ 'signup' if signup else 'login' }}">
+  <header>
+    <div class="fit-brand">fiT<span>-X</span></div>
+    <a href="{{ url_for('main.homepage') }}" aria-label="Back to home" class="close-access">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
     </a>
-    
-    <div class="hidden md:flex items-center gap-3 text-xs font-mono uppercase tracking-wider text-gray-500">
-      <span class="pulse-dot" style="width: 6px; height: 6px;"></span>
-      <span>Secure Connection · <span class="text-gray-400">TLS 1.3</span></span>
-    </div>
-
-    <a href="/" class="text-sm text-gray-400 hover:text-white transition flex items-center gap-2">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-    </a>
+  </header>
+  <div class="runner" aria-hidden="true">
+    <svg viewBox="0 0 390 120" preserveAspectRatio="none" fill="none">
+      <defs>
+        <linearGradient id="track" x1="0" x2="1" y1="0" y2="0">
+          <stop stop-color="#4ade80" stop-opacity=".08"/>
+          <stop offset=".6" stop-color="#4ade80" stop-opacity=".35"/>
+          <stop offset="1" stop-color="#fef08a" stop-opacity=".65"/>
+        </linearGradient>
+        <path id="lane" d="M-4 84 C145 100 235 108 394 50" stroke="url(#track)"/>
+      </defs>
+      <use href="#lane" stroke-width="1.4"/>
+      <use href="#lane" y="7" opacity=".75"/>
+      <use href="#lane" y="14" opacity=".55"/>
+      <use href="#lane" y="21" opacity=".35"/>
+      <use href="#lane" y="28" opacity=".2"/>
+    </svg>
+    <img src="{{ url_for('static', filename='branding/runner.png') }}" width="202" height="152" alt="">
   </div>
-</nav>
-
-<!-- Main Login Layout -->
-<main class="flex-1 grid lg:grid-cols-2 min-h-0 overflow-hidden">
-  
-  <!-- Left Visual Panel -->
-  <aside class="relative login-img hidden lg:flex flex-col justify-between p-10 xl:p-12 overflow-hidden">
-    <div class="absolute inset-0 grid-bg opacity-30 pointer-events-none"></div>
-    
-    <div class="relative z-10">
-      <div class="text-xs font-mono uppercase tracking-wider text-gray-400 flex items-center gap-2">
-        <span class="pulse-dot" style="width: 6px; height: 6px;"></span>
-        Coach Status · Online
-      </div>
-      <h2 class="mt-4 text-3xl xl:text-4xl font-extrabold tracking-tighter-2 leading-[0.95]">
-        Your coach<br>
-        is <span class="grad-text">waiting.</span>
-      </h2>
-      <p class="mt-3 text-sm text-gray-400 max-w-md leading-relaxed">
-        Log in to see today's adjusted targets, your weekly trend, and your next scheduled workout.
-      </p>
+  <h1 id="formTitle">{{ 'Create account' if signup else 'Welcome back' }}</h1>
+  <form id="authForm" method="post" action="{{ url_for('main.login') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" id="authAction" value="{{ 'signup' if signup else 'login' }}">
+    <div id="fieldName" class="field-block" {% if not signup %}hidden{% endif %}>
+      <label class="fit-label" for="nameInput">Name</label>
+      <input class="fit-field" id="nameInput" name="name" type="text" placeholder="Your name" minlength="2" maxlength="80"
+             value="{{ request.form.get('name', '') }}" autocomplete="name" enterkeyhint="next" {% if signup %}required{% else %}disabled{% endif %}>
     </div>
-
-    <div class="relative z-10 max-w-sm space-y-4">
-      <div class="glass-strong rounded-xl p-4 border border-white/10">
-        <div class="flex items-center gap-2.5 mb-3">
-          <div class="w-7 h-7 rounded-full grad-bg flex items-center justify-center">
-            <span class="font-mono font-bold text-black text-xs">X</span>
-          </div>
-          <span class="text-xs font-semibold">fiT-X Coach</span>
-          <span class="pulse-dot ml-auto" style="width:6px;height:6px;"></span>
-        </div>
-        <div class="bg-white/5 rounded-lg rounded-tl-sm px-3 py-2 text-xs text-gray-200">
-          Welcome back. I noticed your RHR dropped 2 bpm this week. Recovery is solid. We're sticking to the 2,400 kcal target today. First log is ready.
-        </div>
-      </div>
-      
-      <div class="flex items-center justify-between text-xs font-mono text-gray-500">
-        <span>Last sync: 06:42</span>
-        <span class="text-green">04:30 recalc · on schedule</span>
-      </div>
+    <div class="field-block">
+      <label class="fit-label" for="emailInput">Email</label>
+      <input class="fit-field" id="emailInput" name="email" type="email" placeholder="you@example.com" required inputmode="email"
+             value="{{ request.form.get('email', '') }}" autocomplete="username" enterkeyhint="next" spellcheck="false" autocapitalize="none">
     </div>
-  </aside>
-
-  <!-- Right Auth Panel -->
-  <!-- Added overflow-y-auto to allow scrolling ONLY if viewport is too short -->
-  <section class="relative flex flex-col p-6 lg:p-8 h-full min-h-0 overflow-y-auto">
-    <div class="absolute inset-0 grid-bg opacity-20 pointer-events-none"></div>
-    
-    <div class="relative z-10 w-full max-w-md mx-auto flex-1 flex flex-col justify-center py-4">
-      
-      <!-- Header -->
-      <div class="mb-6">
-        <h3 class="text-2xl font-bold tracking-tighter-2 mb-1">
-          <span id="formTitle">Sign in</span>
-        </h3>
-        <p class="text-sm text-gray-400" id="formSub">Welcome back. Log in to resume your plan.</p>
-      </div>
-
-      {% with messages = get_flashed_messages(with_categories=True) %}
-        {% if messages %}
-          <div class="mb-5 space-y-3">
-            {% for category, message in messages %}
-              {% if category == 'error' %}
-                <div class="flex items-center gap-3 rounded-xl border border-red-500/40 bg-red-500/15 p-4 text-sm text-red-100 backdrop-blur-sm" role="alert">
-                  <svg class="h-4 w-4 flex-shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z"/>
-                  </svg>
-                  <div><span class="font-black uppercase">{{ category }}!</span> {{ message }}</div>
-                </div>
-              {% else %}
-                <div class="flex items-center gap-3 rounded-xl bg-gradient-to-r from-yellow to-green p-4 text-sm text-black shadow-[0_0_20px_rgba(74,222,128,0.3)]" role="alert">
-                  <svg class="h-4 w-4 flex-shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z"/>
-                  </svg>
-                  <div><span class="font-black uppercase">{{ category }}!</span> {{ message }}</div>
-                </div>
-              {% endif %}
-            {% endfor %}
-          </div>
-        {% endif %}
-      {% endwith %}
-
-      <!-- Tab Switcher -->
-      <div class="flex p-1 bg-white/5 rounded-lg mb-5 border border-white/5">
-        <button id="tab-signin" onclick="switchTab('signin')" class="tab-btn active flex-1 text-sm font-medium py-2.5 rounded-md text-gray-400">
-          Sign in
-        </button>
-        <button id="tab-signup" onclick="switchTab('signup')" class="tab-btn flex-1 text-sm font-medium py-2.5 rounded-md text-gray-400">
-          Start free
-        </button>
-      </div>
-
-      <!-- Form Container -->
-      <form id="authForm" action="{{ url_for('main.login') }}" method="POST" class="space-y-3" onsubmit="handleAuth(event)">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" id="authAction" name="action" value="login">
-
-        <!-- Signup Only: Name -->
-        <div id="fieldName" class="hidden">
-          <label for="nameInput" class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-2 block">Full Name</label>
-          <input type="text" name="name" minlength="2" maxlength="80" id="nameInput" placeholder="Enter your full name" class="input-field rounded-lg w-full px-4 py-3 text-sm font-mono" autocomplete="name">
-        </div>
-
-        <!-- Email -->
-        <div>
-          <label for="emailInput" class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-2 block">Email</label>
-          <input type="email" name="email" id="emailInput" placeholder="Enter your email" class="input-field rounded-lg w-full px-4 py-3 text-sm font-mono" autocomplete="off" required>
-        </div>
-
-        <!-- Password -->
-        <div>
-          <div class="flex justify-between items-center mb-2">
-            <label for="passwordInput" class="text-xs font-mono uppercase tracking-wider text-gray-500">Password</label>
-          </div>
-          <div class="relative">
-            <input id="passwordInput" name="password" minlength="8" type="password" placeholder="Enter your password" class="input-field rounded-lg w-full px-4 py-3 text-sm font-mono pr-10" autocomplete="new-password" required>
-            <button type="button" aria-label="Show password" onclick="togglePassword(this)" class="absolute flex items-center justify-center right-0 top-1/2 -translate-y-1/2 text-gray-600 hover:text-white transition">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- Submit Button -->
-        <button type="submit" id="submitBtn" class="btn-shine relative w-full inline-flex items-center justify-center gap-2 text-sm font-semibold text-black grad-bg px-6 py-3 rounded-md hover:opacity-90 transition mt-2">
-          <span id="btnText">Sign in</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-        </button>
-
-        <!-- Divider -->
-        <div class="relative flex py-3 items-center">
-          <div class="flex-grow border-t border-white/5"></div>
-          <span class="flex-shrink mx-4 text-xs font-mono uppercase tracking-wider text-gray-600">Or continue with</span>
-          <div class="flex-grow border-t border-white/5"></div>
-        </div>
-
-        <!-- Social Buttons -->
-        <div class="grid">
-          <a href="{{ url_for('main.google_login') }}" class="flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 border border-white/5 text-sm font-medium py-2.5 rounded-md transition">
-            <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.24-.74-.38-1.53-.38-2.09s.14-1.35.38-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-            Google
-          </a>
-        </div>
-      </form>
-
-      <!-- Footer / Trust Badge -->
-      <div class="mt-6 pt-4 border-t border-white/5 text-center">
-        <p class="text-xs font-mono text-gray-600">
-          By continuing, you agree to fiT-X's <a href="{{ url_for('main.terms_and_conditions') }}" target="_blank" class="inline-flex items-center hover:text-gray-400 transition">Terms</a> and <a href="{{ url_for('main.privacy_policy') }}" target="_blank" class="inline-flex items-center hover:text-gray-400 transition">Privacy Policy</a>.
-        </p>
-      </div>
-
+    <label class="fit-label" for="passwordInput">Password</label>
+    <div class="password-field">
+      <input class="fit-field" id="passwordInput" name="password" type="password" required enterkeyhint="go"
+             placeholder="{{ 'Create a password' if signup else 'Enter your password' }}"
+             autocomplete="{{ 'new-password' if signup else 'current-password' }}" {% if signup %}minlength="8" aria-describedby="passwordHint"{% endif %}>
+      <button type="button" class="password-toggle" aria-controls="passwordInput" aria-label="Show password" aria-pressed="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/>
+        </svg>
+      </button>
     </div>
-  </section>
+    <p class="hint" id="passwordHint" {% if not signup %}hidden{% endif %}>Use 8+ characters with uppercase and lowercase letters and a number.</p>
+    {% set messages = get_flashed_messages(with_categories=true) %}
+    <p id="authFeedback" class="feedback" role="alert" data-type="{{ messages[0][0] if messages else 'error' }}">{% for category, message in messages %}{{ message }}{% if not loop.last %} {% endif %}{% endfor %}</p>
+    <p id="offlineMessage" class="feedback" data-type="warning" role="status"></p>
+    <button type="submit" id="submitBtn" class="fit-primary">
+      <span class="fit-spinner" aria-hidden="true" hidden></span>
+      <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true" hidden><path d="m2 10 5 5L18 4"/></svg>
+      <span id="btnText" aria-live="polite">{{ 'Create account' if signup else 'Sign in' }}</span>
+    </button>
+  </form>
+  {% if config.get('GOOGLE_CLIENT_ID') %}
+    <div class="or">or</div>
+    <a id="googleSignIn" class="fit-secondary" href="{{ url_for('main.google_login') }}">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.24-.74-.38-1.53-.38-2.09s.14-1.35.38-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+      Continue with Google
+    </a>
+  {% endif %}
+  <p class="switch-mode">
+    <span id="memberPrompt">{{ 'Already a member?' if signup else 'New to fiT?' }}</span>
+    <button type="button" id="switchMode" aria-controls="authForm">{{ 'Sign in' if signup else 'Create account' }}</button>
+  </p>
+  <footer>
+    <p>By continuing, you agree to our</p>
+    <a href="{{ url_for('main.terms_and_conditions') }}" target="_blank" rel="noopener">Terms</a> and
+    <a href="{{ url_for('main.privacy_policy') }}" target="_blank" rel="noopener">Privacy Policy</a>.
+  </footer>
 </main>
-
 <script>
-  // ===================== AUTH UI LOGIC =====================
+(() => {
+  const byId = id => document.getElementById(id);
+  const main = document.querySelector('.access');
+  const form = byId('authForm');
+  // The hidden field named "action" shadows HTMLFormElement.action.
+  const loginURL = new URL(form.getAttribute('action'), location.href);
+  const name = byId('nameInput');
+  const email = byId('emailInput');
+  const password = byId('passwordInput');
+  const visibility = form.querySelector('.password-toggle');
+  const switchMode = byId('switchMode');
+  const submit = byId('submitBtn');
+  const feedback = byId('authFeedback');
+  const google = byId('googleSignIn');
+  let signup = main.dataset.mode === 'signup';
+  let phase = 'ready';
 
-  // Saved-password autofill stays suppressed until the user interacts with the
-  // form: at render the fields carry hints that stop iOS dropping credentials
-  // into them on page load ("new-password" suppresses saved passwords, "off"
-  // blocks contact autofill), and the real hints are restored on the first
-  // tap/focus so QuickType then offers the saved password. The fields stay
-  // editable throughout — if a browser ignores the hints, the worst case is
-  // the old autofill behavior, never a locked field.
-  let authFieldsRevealed = false;
-  function syncPasswordAutocomplete() {
-    const pw = document.getElementById('passwordInput');
-    const action = document.getElementById('authAction');
-    const isSignup = action && action.value === 'signup';
-    pw.setAttribute('autocomplete', (authFieldsRevealed && !isSignup) ? 'current-password' : 'new-password');
+  function setVisibility(visible) {
+    password.type = visible ? 'text' : 'password';
+    visibility.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    visibility.setAttribute('aria-pressed', String(visible));
   }
-  function revealAutofill() {
-    if (authFieldsRevealed) return;
-    authFieldsRevealed = true;
-    const emailInput = document.querySelector('#authForm input[name=email]');
-    if (emailInput) emailInput.setAttribute('autocomplete', 'email');
-    syncPasswordAutocomplete();
+  visibility.addEventListener('click', () => setVisibility(password.type === 'password'));
+
+  function updateStatus() {
+    const offline = !navigator.onLine;
+    const busy = phase === 'sending';
+    const done = phase === 'success';
+    const locked = busy || done;
+    byId('offlineMessage').textContent = offline && !locked
+      ? (signup ? 'You’re offline. Reconnect to create your account.' : 'You’re offline. Reconnect to sign in.')
+      : '';
+    submit.disabled = offline || locked;
+    submit.dataset.state = offline && !locked ? 'offline' : phase;
+    submit.setAttribute('aria-busy', String(busy));
+    submit.querySelector('.fit-spinner').hidden = !busy;
+    submit.querySelector('svg').toggleAttribute('hidden', !done);
+    byId('btnText').textContent = busy ? (signup ? 'Creating account…' : 'Signing in…')
+      : done ? (signup ? 'Account created' : 'Signed in')
+      : signup ? 'Create account' : 'Sign in';
+    switchMode.disabled = locked;
+    for (const input of [name, email, password]) input.readOnly = locked;
+    if (google) google.setAttribute('aria-disabled', String(offline || locked));
   }
-  const authForm = document.getElementById('authForm');
-  authForm.addEventListener('pointerdown', revealAutofill, { capture: true, once: true });
-  authForm.addEventListener('touchstart', revealAutofill, { capture: true, once: true, passive: true });
-  authForm.addEventListener('focusin', revealAutofill, { once: true });
 
-  // Tab switching logic
-  function switchTab(tab) {
-    const tabSignin = document.getElementById('tab-signin');
-    const tabSignup = document.getElementById('tab-signup');
-    const fieldName = document.getElementById('fieldName');
-    const formTitle = document.getElementById('formTitle');
-    const formSub = document.getElementById('formSub');
-    const btnText = document.getElementById('btnText');
-    const passwordInput = document.getElementById('passwordInput');
-    const authAction = document.getElementById('authAction');
+  google?.addEventListener('click', event => {
+    if (google.getAttribute('aria-disabled') === 'true') event.preventDefault();
+  });
+  window.addEventListener('offline', updateStatus);
+  window.addEventListener('online', updateStatus);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      phase = 'ready';
+      setVisibility(false);
+      updateStatus();
+    }
+  });
 
-    fieldName.querySelector('input').disabled = tab === 'signin';
-    fieldName.querySelector('input').required = tab === 'signup';
-    passwordInput.placeholder = tab === 'signin' ? 'Enter your password' : 'At least 8 characters';
-    if (tab === 'signin') {
-      tabSignin.classList.add('active');
-      tabSignup.classList.remove('active');
-      fieldName.classList.add('hidden');
-      formTitle.textContent = 'Sign in';
-      formSub.textContent = 'Welcome back. Log in to resume your plan.';
-      btnText.textContent = 'Sign in';
+  function clearFeedback() {
+    feedback.textContent = '';
+    for (const field of [name, email, password]) {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-errormessage');
+    }
+  }
+  form.addEventListener('input', clearFeedback);
 
-      if (authAction) authAction.value = 'login';
-      syncPasswordAutocomplete();
+  // Keep the two password drafts separate, including password-manager autofill.
+  // Neither draft is persisted when the page closes.
+  let otherPassword = '';
+  switchMode.addEventListener('click', () => {
+    signup = !signup;
+    clearFeedback();
+    setVisibility(false);
+    [password.value, otherPassword] = [otherPassword, password.value];
+    main.dataset.mode = byId('authAction').value = signup ? 'signup' : 'login';
+    byId('fieldName').hidden = name.disabled = !signup;
+    name.required = signup;
+    byId('passwordHint').hidden = !signup;
+    password.autocomplete = signup ? 'new-password' : 'current-password';
+    password.placeholder = signup ? 'Create a password' : 'Enter your password';
+    if (signup) {
+      password.minLength = 8;
+      password.setAttribute('aria-describedby', 'passwordHint');
     } else {
-      tabSignin.classList.remove('active');
-      tabSignup.classList.add('active');
-      fieldName.classList.remove('hidden');
-      formTitle.textContent = 'Create account';
-      formSub.textContent = '90 seconds to onboard. First plan in minutes.';
-      btnText.textContent = 'Start free';
+      password.removeAttribute('minlength');
+      password.removeAttribute('aria-describedby');
+    }
+    byId('formTitle').textContent = signup ? 'Create account' : 'Welcome back';
+    byId('memberPrompt').textContent = signup ? 'Already a member?' : 'New to fiT?';
+    switchMode.textContent = signup ? 'Sign in' : 'Create account';
+    updateStatus();
+    (signup ? name : email).focus();
+  });
 
-      if (authAction) authAction.value = 'signup';
-      syncPasswordAutocomplete();
+  function invalid(field, message) {
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-errormessage', 'authFeedback');
+    feedback.dataset.type = 'error';
+    feedback.textContent = message;
+    field.focus();
+  }
+
+  // Flask returns rendered errors, including account lockouts. Read only the
+  // message and fresh CSRF token. Leave the current form and drafts in place.
+  async function showResponseError(response) {
+    const html = await response.text();
+    const result = new DOMParser().parseFromString(html, 'text/html');
+    const message = result.getElementById('authFeedback');
+    const token = result.querySelector('#authForm input[name="csrf_token"]');
+    if (token) form.elements.csrf_token.value = token.value;
+    feedback.dataset.type = message?.dataset.type || 'error';
+    if (response.status === 401) {
+      feedback.textContent = 'Invalid email or password. Try again.';
+    } else if (message?.textContent.trim()) {
+      feedback.textContent = message.textContent.trim();
+    } else if (response.status === 429) {
+      feedback.textContent = 'Too many requests. Please wait a moment and try again.';
+    } else {
+      feedback.textContent = 'Couldn’t confirm your request. Please try again.';
     }
   }
 
-  // Server-side tab state (after validation errors)
-  {% if active_section == 'signup' %}
-    switchTab('signup');
-  {% else %}
-    switchTab('signin');
-  {% endif %}
+  form.noValidate = true;
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (phase !== 'ready' || !navigator.onLine) return;
+    clearFeedback();
+    if (signup && name.value.trim().length < 2) return invalid(name, 'Enter a name with at least 2 characters.');
+    if (!email.validity.valid) return invalid(email, 'Enter a valid email address.');
+    if (!password.value) return invalid(password, 'Enter your password.');
+    if (signup && (password.value.length < 8 || !/\d/.test(password.value)
+        || password.value.toLowerCase() === password.value || password.value.toUpperCase() === password.value)) {
+      return invalid(password, 'Check the password requirements above.');
+    }
 
-  // Password visibility toggle
-  function togglePassword(button) {
-    const input = document.getElementById('passwordInput');
-    input.type = input.type === 'password' ? 'text' : 'password';
-    button.setAttribute('aria-label', input.type === 'text' ? 'Hide password' : 'Show password');
-  }
-
-  // Form submit handler — disables duplicate submissions, then submits.
-  function handleAuth(e) {
-    e.preventDefault();
-    const form = e.target;
-    if (form.dataset.submitting) return;
-    form.dataset.submitting = '1';
-
-    const submitBtn = document.getElementById('submitBtn');
-
-    // Disable button to prevent double-clicks
-    submitBtn.disabled = true;
-
-    // Dismiss the keyboard so the fixed overlay isn't offset by it on iOS
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-
-    // iOS (standalone especially) freezes the last painted frame as soon as a
-    // navigation starts, so DOM changes made inside the submit event never
-    // show. Hold the navigation briefly so the overlay actually paints, then
-    // submit programmatically (skips re-validation, which already passed,
-    // and doesn't re-trigger onsubmit). A plain timer — rAF can be throttled.
-    setTimeout(function () { form.submit(); }, 80);
-  }
+    const data = new FormData(form);
+    phase = 'sending';
+    setVisibility(false);
+    updateStatus();
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    try {
+      const response = await fetch(loginURL, {
+        method: 'POST', body: data, credentials: 'same-origin', mode: 'same-origin', cache: 'no-store',
+        headers: {'X-Requested-With': 'fetch'}
+      });
+      // An expired session also redirects, but back to /login with a new token.
+      if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
+        const result = await response.json();
+        if (!result.ok || !result.destination) throw new Error('Missing destination');
+        phase = 'success';
+        updateStatus();
+        location.replace(result.destination);
+        return;
+      }
+      await showResponseError(response);
+    } catch {
+      feedback.dataset.type = 'warning';
+      feedback.textContent = navigator.onLine ? 'Connection interrupted. Check your connection and try again.' : '';
+    } finally {
+      if (phase !== 'success') {
+        phase = 'ready';
+        updateStatus();
+        feedback.scrollIntoView({block: 'nearest'});
+      }
+    }
+  });
+  updateStatus();
+})();
 </script>
-
 <script src="/static/app-install.js?v={{ STATIC_V }}" defer></script>
 </body>
 </html>

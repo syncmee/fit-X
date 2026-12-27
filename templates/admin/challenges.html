@@ -11,7 +11,7 @@
 </div>
 
 <div class="glass rounded-xl overflow-x-auto">
-  <table class="w-full text-sm">
+  <table class="records w-full text-sm">
     <thead>
       <tr class="text-[10px] uppercase tracking-wider text-gray-500 border-b border-white/5">
         <th class="text-left font-semibold px-4 py-3">Challenge</th>
@@ -31,22 +31,16 @@
           {% if c.rolling %}<span class="text-[10px] uppercase tracking-wider text-gray-500 ml-1">rolling</span>{% endif %}
           <div class="text-xs text-gray-500 max-w-sm truncate">{{ c.description or '' }}</div>
         </td>
-        <td class="px-4 py-3 text-xs text-gray-400">
-          {{ type_labels[c.type] or c.type }}<br>
-          <span class="text-gray-500">{{ metric_labels[c.metric] or c.metric }} · target {{ c.target_value | int }}{% if c.daily_target %} · daily {{ c.daily_target | int }}{% endif %}</span>
-        </td>
-        <td class="px-4 py-3 text-xs text-gray-400">
-          {% if c.rolling %}from join{% else %}{{ c.start_date or '—' }} → {{ c.end_date or '—' }}{% endif %}
-          {% if c.duration_days %}<div class="text-gray-500">{{ c.duration_days }} days</div>{% endif %}
-        </td>
-        <td class="px-4 py-3 text-right font-mono">{{ counts.get(c.id, 0) }}</td>
-        <td class="px-4 py-3">
-          {% if c.status == 'active' %}<span class="text-xs font-semibold text-green">active</span>
+        <td class="record-value px-4 py-3 text-xs text-gray-400"><span class="record-label" aria-hidden="true">Type / Metric</span><div>{{ type_labels[c.type] or c.type }}<br>
+          <span class="text-gray-500">{{ metric_labels[c.metric] or c.metric }} · target {{ c.target_value | int }}{% if c.daily_target %} · daily {{ c.daily_target | int }}{% endif %}</span></div></td>
+        <td class="record-value px-4 py-3 text-xs text-gray-400"><span class="record-label" aria-hidden="true">Window</span><div>{% if c.rolling %}from join{% else %}{{ c.start_date or '—' }} → {{ c.end_date or '—' }}{% endif %}
+          {% if c.duration_days %}<div class="text-gray-500">{{ c.duration_days }} days</div>{% endif %}</div></td>
+        <td class="record-value px-4 py-3 text-right font-mono"><span class="record-label" aria-hidden="true">Joined</span><div>{{ counts.get(c.id, 0) }}</div></td>
+        <td class="record-value px-4 py-3"><span class="record-label" aria-hidden="true">Status</span><div>{% if c.status == 'active' %}<span class="text-xs font-semibold text-green">active</span>
           {% elif c.status == 'draft' %}<span class="text-xs font-semibold text-gray-400">draft</span>
           {% elif c.status == 'scheduled' %}<span class="text-xs font-semibold text-yellow">scheduled</span>
-          {% else %}<span class="text-xs font-semibold text-red-400">ended</span>{% endif %}
-        </td>
-        <td class="px-4 py-3 text-right whitespace-nowrap">
+          {% else %}<span class="text-xs font-semibold text-red-400">ended</span>{% endif %}</div></td>
+        <td class="record-actions px-4 py-3 text-right whitespace-nowrap">
           <a href="{{ url_for('admin.challenge_edit', challenge_id=c.id) }}" class="text-xs text-gray-400 hover:text-white mr-3">Edit</a>
           {% if c.status == 'draft' %}
           <form method="post" action="{{ url_for('admin.challenge_status', challenge_id=c.id) }}" class="inline mr-3">
@@ -72,14 +66,14 @@
           </form>
           {% elif c.status == 'active' %}
           <form method="post" action="{{ url_for('admin.challenge_status', challenge_id=c.id) }}" class="inline mr-3"
-                onsubmit="return confirm('End {{ c.title }}? Participants keep their progress.')">
+                data-confirm="End {{ c.title }}? Participants keep their progress." onsubmit="return confirm(this.dataset.confirm)">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="end">
             <button class="text-xs text-red-400 hover:opacity-80">End</button>
           </form>
           {% endif %}
           <form method="post" action="{{ url_for('admin.challenge_delete', challenge_id=c.id) }}" class="inline"
-                onsubmit="return confirm('Delete {{ c.title }} and ALL participations? This cannot be undone.')">
+                data-confirm="Delete {{ c.title }} and ALL participations? This cannot be undone." onsubmit="return confirm(this.dataset.confirm)">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="text-xs text-gray-500 hover:text-red-400">Delete</button>
           </form>
