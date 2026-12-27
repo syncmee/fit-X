@@ -3,6 +3,9 @@
 <style>
   :root {
     color-scheme: dark;
+    /* The iPhone status-bar blur extends below the reported top inset. */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --header-clearance: calc(var(--safe-top) + min(28px, var(--safe-top)));
     --bg: #0a0a0a;
     --surface: #121212;
     --raised: #191d1b;

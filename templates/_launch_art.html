@@ -1,0 +1,117 @@
+{# The inert template keeps both images out of ordinary page loads. #}
+<style>
+  #launch-splash {
+    position: fixed;
+    inset: 0;
+    height: 100vh;
+    z-index: 10000;
+    pointer-events: none;
+    overflow: hidden;
+    visibility: hidden;
+    background: #0a0a0a;
+    display: grid;
+    place-items: center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #launch-splash { animation: launch-exit 900ms ease-in-out both; }
+  }
+  #launch-splash .launch-artwork {
+    position: relative;
+    width: 320px;
+    height: 180px;
+    animation: launch-dim 80ms 750ms ease-in-out forwards;
+  }
+  #launch-splash .launch-runner {
+    position: absolute;
+    top: 18px;
+    left: 135px;
+    width: 118px;
+    height: 88px;
+    background: url(/static/branding/runner.png) center / contain no-repeat;
+    animation: launch-stride 550ms ease-in-out both;
+  }
+  #launch-splash .launch-runner::before {
+    content: "";
+    position: absolute;
+    inset: -60px;
+    background: radial-gradient(closest-side, #3bec7640, transparent);
+    animation: launch-halo 530ms ease-in-out both;
+  }
+  #launch-splash .launch-runner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    -webkit-mask: url(/static/branding/runner.png) center / contain no-repeat;
+    mask: url(/static/branding/runner.png) center / contain no-repeat;
+    background: linear-gradient(70deg, #54ff86 38%, #e9ffcb 50%, #54ff86 62%) 100% 0 / 300% 100%;
+    animation: launch-light 510ms ease-in-out both;
+  }
+  #launch-splash .launch-trails {
+    position: absolute;
+    width: 154px;
+    height: 134px;
+    left: -105px;
+    top: 7px;
+    transform-origin: right center;
+    animation: launch-trails 365ms 230ms ease-in-out both;
+  }
+  /* Use just the wordmark below row 255 of the original 500px logo. */
+  #launch-splash .launch-wordmark {
+    position: absolute;
+    left: 33.5px;
+    top: 103px;
+    width: 292px;
+    height: 65px;
+    background: url(/static/branding/logo_transparent.png) -181px -298px / 584px 584px no-repeat;
+    animation: launch-reveal 180ms 545ms cubic-bezier(.2,.65,.4,1) both;
+  }
+  @keyframes launch-stride {
+    0% { transform: translate(-53px,18px) scale(.9); opacity: .1; }
+    42% { transform: translate(-60px,21px) scale(.865); opacity: 1; filter: drop-shadow(0 0 6px #3bff7a99); }
+    100% { transform: none; opacity: 1; filter: none; }
+  }
+  @keyframes launch-light {
+    0% { background-position: 100% 0; }
+    50% { background-position: 0 0; opacity: 1; }
+    100% { background-position: 0 0; opacity: 0; }
+  }
+  @keyframes launch-halo {
+    0% { opacity: 0; }
+    70% { opacity: 1; }
+    100% { opacity: .25; }
+  }
+  @keyframes launch-trails {
+    0%, 100% { transform: scale(.1); opacity: 0; }
+    42%, 53% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes launch-reveal {
+    from { clip-path: polygon(0 0,0 0,0 100%,0 100%); transform: translateY(5px); }
+    to { clip-path: polygon(0 0,100% 0,85% 100%,0 100%); transform: none; }
+  }
+  @keyframes launch-dim { to { opacity: 0; } }
+  @keyframes launch-exit {
+    0%, 86% { opacity: 1; visibility: visible; }
+    100% { opacity: 0; visibility: hidden; }
+  }
+</style>
+<template id="launch-art">
+  <div id="launch-splash" aria-hidden="true">
+    <div class="launch-artwork">
+      <div class="launch-runner">
+        <svg class="launch-trails" viewBox="0 0 154 134" fill="url(#launch-beam)">
+          <defs>
+            <linearGradient id="launch-beam">
+              <stop stop-color="#2cc470" stop-opacity="0"/>
+              <stop offset=".72" stop-color="#68fa91"/>
+              <stop offset="1" stop-color="#edffb2"/>
+            </linearGradient>
+          </defs>
+          <path d="M58 28 Q121 16 154 0 Q119 19 58 28 M29 35 Q95 20 153 3 Q103 20 29 35" opacity=".65"/>
+          <path d="M0 86 Q92 64 149 40 Q99 65 0 86 M13 82 Q91 65 150 39 Q92 67 13 82" opacity=".6"/>
+          <path d="M0 107 Q73 85 111 71 Q75 88 0 107 M0 114 Q76 86 110 73 Q76 91 0 114 M10 118 Q76 90 108 77 Q80 91 10 118"/>
+        </svg>
+      </div>
+      <div class="launch-wordmark"></div>
+    </div>
+  </div>
+</template>

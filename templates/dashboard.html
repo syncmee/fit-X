@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
 <style>html,body{background:#0A0A0A}</style>
-<link rel="preload" as="image" href="/static/branding/logo_transparent.png">
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>fiT-X — Dashboard</title>
@@ -327,7 +326,7 @@
       right: 0; top: var(--viewport-top, 0px); width: 100%; max-width: none;
       height: var(--viewport-height,100dvh); border-radius: 0; border: 0;
     }
-    #chatWindow header { padding-top: max(6px,env(safe-area-inset-top)); }
+    #chatWindow header { padding-top: max(6px,var(--header-clearance)); }
     #chatBody { padding: 14px; }
     #chatWindow.active { z-index: 55; }
     #chatWindow:focus { outline: none; }
@@ -498,6 +497,7 @@
 </button>
 {%- endmacro %}
 <body class="fitx-app bg-bg text-white antialiased h-[100dvh] flex flex-col">
+{% include "_launch.html" %}
 <script type="application/json" id="chart-data">{{ {"today_totals": today_totals, "week_net_labels": week_net_labels, "week_net_values": week_net_values, "week_minutes": week_activity.minutes, "week_minute_labels": week_activity.labels, "weight_values": weight_values, "weight_labels": weight_labels, "weight_dates": weight_dates, "fit_today": fit_today, "goal_weight": goal_weight, "weeks_history_labels": weeks_history_labels, "weeks_history_minutes": weeks_history_minutes} | tojson }}</script>
 <!-- Flash toasts -->
 {% with messages = get_flashed_messages(with_categories=true) %}

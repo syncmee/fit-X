@@ -1,0 +1,25 @@
+{% include "_launch_art.html" %}
+<script>
+(() => {
+  if (!document.documentElement.dataset.coldLaunch || document.hidden) return;
+  delete document.documentElement.dataset.coldLaunch;
+  const splash = document.getElementById("launch-art").content.firstElementChild.cloneNode(true);
+  const events = new AbortController();
+  const options = {signal: events.signal, capture: true};
+  function dismiss() {
+    clearTimeout(fallback);
+    events.abort();
+    splash.remove();
+  }
+  const fallback = setTimeout(dismiss, 1100);
+  splash.addEventListener("animationend", event => {
+    if (event.target === splash) dismiss();
+  });
+  // Leave the real page interactive and never restore a half-finished launch.
+  document.addEventListener("pointerdown", dismiss, options);
+  document.addEventListener("keydown", dismiss, options);
+  document.addEventListener("visibilitychange", dismiss, options);
+  window.addEventListener("pagehide", dismiss, options);
+  document.body.append(splash);
+})();
+</script>

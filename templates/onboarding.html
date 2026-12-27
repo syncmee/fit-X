@@ -26,7 +26,7 @@
   .setup {
     max-width: 512px;
     margin: auto;
-    padding: max(12px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    padding: max(12px, var(--header-clearance)) 16px max(20px, env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     min-height: 100vh;
@@ -126,7 +126,7 @@
     .activity .choice::after { top: 12px; }
   }
   @media (max-height: 725px) {
-    .setup { padding-block: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom)); }
+    .setup { padding-block: max(6px, var(--header-clearance)) max(12px, env(safe-area-inset-bottom)); }
     .page { gap: 12px; }
     .progress { margin-block: 4px 12px; }
     .summary { padding: 12px; }
@@ -174,6 +174,7 @@
 </div>
 {% endmacro %}
 <body class="fitx-app">
+{% include "_launch.html" %}
 <main>
   <form id="onboardingForm" class="setup" method="post" action="{{ url_for('main.onboarding') }}" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

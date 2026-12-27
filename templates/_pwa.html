@@ -1,4 +1,30 @@
 <script>
+// A cold launch opens a new installed-app window. Do not replay during
+// sign-in, a refresh, history restoration, or when returning from another app.
+(() => {
+  if (navigator.standalone !== true && !matchMedia("(display-mode: standalone)").matches) return;
+  try {
+    if (sessionStorage.getItem("fitx-launched")) return;
+    sessionStorage.setItem("fitx-launched", "1");
+  } catch {
+    // If we can't identify the window, avoid repeating the splash.
+    return;
+  }
+  const navigation = performance.getEntriesByType("navigation")[0];
+  if (navigation?.type !== "navigate" || document.referrer.startsWith(location.origin + "/") ||
+      document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !["/dashboard", "/login", "/onboarding"].includes(location.pathname)) return;
+
+  document.documentElement.dataset.coldLaunch = "true";
+  for (const name of ["runner", "logo_transparent"]) {
+    const preload = document.createElement("link");
+    preload.rel = "preload";
+    preload.as = "image";
+    preload.href = "/static/branding/" + name + ".png";
+    document.head.append(preload);
+  }
+})();
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js", {updateViaCache: "none"}).then(registration => {
     // Installed windows can resume without navigating. Refresh the worker in

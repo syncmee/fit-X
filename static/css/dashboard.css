@@ -8,7 +8,7 @@ button.grad-bg, #coachForm button[type=submit] { background: var(--green); }
 }
 .topbar, .between, .water-line { justify-content:space-between; }
 .topbar, .screen-content { width:100%; max-width:var(--shell); margin-inline:auto; padding-inline:var(--gutter); }
-.topbar { padding-block:max(12px,env(safe-area-inset-top)) 16px; background:var(--bg); position:sticky; top:0; z-index:30; }
+.topbar { padding-block:max(12px,var(--header-clearance)) 16px; background:var(--bg); position:sticky; top:0; z-index:30; }
 .topbar h1 { font-size:1.75rem; letter-spacing:-.045em; line-height:1.22; font-weight:700; }
 .topbar [aria-label="Open Settings"] span { color:var(--green); background:#183021; font-family:Inter,sans-serif; }
 .topbar #notifBell { display:grid; place-items:center; color:var(--text); }
@@ -149,7 +149,7 @@ button:not(:disabled):active { transition-duration:.1s; }
 .log-legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; }
 form[aria-busy=true] button[type=submit]::before { content:""; display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:fit-spin .7s linear infinite; }
 #coachForm > div { border-color:var(--outline); }
-#toastStack { position:fixed; top:max(12px,env(safe-area-inset-top)); left:12px; right:12px; background:none; border-radius:14px; }
+#toastStack { position:fixed; top:max(12px,var(--header-clearance)); left:12px; right:12px; background:none; border-radius:14px; }
 #settingsModal :is(input:not([type=hidden]),select) { border-color:var(--outline); }
 #toastStack .saved::before { content:""; width:8px; height:14px; border:solid var(--green); border-width:0 2px 2px 0; transform:rotate(45deg); margin-inline:4px; }
 #toastStack > div { overflow-wrap:anywhere; padding-block:6px; border-radius:14px; background:var(--raised); border:1px solid var(--rule); margin-bottom:4px; }
@@ -174,6 +174,9 @@ form[aria-busy=true] button[type=submit]::before { content:""; display:inline-bl
 @container coach (max-height:360px) {
   #chatWindow .coach-shortcuts { display:none; }
   #chatBody .coach-intro svg { display:none; }
+}
+@media (max-width:639px) {
+  #notifPanel { top:max(5.5rem,calc(var(--header-clearance) + 4.5rem)); }
 }
 @media (max-width:375px) {
   #view-workouts > .workout-buttons button { padding-inline:8px; font-size:.9375rem; gap:6px; }

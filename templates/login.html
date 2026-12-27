@@ -48,7 +48,7 @@
     width: min(100%, 460px);
     min-height: 100vh;
     min-height: 100dvh;
-    padding: max(52px, env(safe-area-inset-top) + 8px) 16px max(30px, env(safe-area-inset-bottom) + 8px);
+    padding: max(52px, var(--header-clearance)) 16px max(30px, env(safe-area-inset-bottom) + 8px);
   }
   .access header { display: flex; align-items: center; justify-content: space-between; }
   .close-access, .password-toggle {
@@ -109,7 +109,7 @@
     .switch-mode { margin-block: 2px 12px; }
   }
   @media (max-height: 620px) {
-    .access { padding-top: max(8px, env(safe-area-inset-top)); }
+    .access { padding-top: max(8px, var(--header-clearance)); }
     .or { height: 44px; }
   }
   @media (min-width: 768px) {
@@ -120,6 +120,7 @@
 </head>
 {% set signup = active_section == 'signup' %}
 <body class="fitx-app">
+{% include "_launch.html" %}
 <main class="access" data-mode="{{ 'signup' if signup else 'login' }}">
   <header>
     <div class="fit-brand">fiT<span>-X</span></div>
