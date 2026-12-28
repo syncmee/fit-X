@@ -116,7 +116,7 @@ button:not(:disabled):active { transition-duration:.1s; }
 #chatLauncher svg { width:28px; height:28px; }
 #chatLauncher svg rect:nth-of-type(3) { fill:var(--coach); }
 #chatLauncher svg path:nth-of-type(2) { stroke:var(--bg); }
-.admin-entry { position:absolute; top:0; right:62px; font-size:.875rem; }
+.admin-entry { font-size:.875rem; }
 #quickLog { margin:auto; max-width:100%; max-height:calc(var(--viewport-height,100dvh) - 16px); width:min(100%,480px); border-radius:24px; background:var(--raised); color:var(--text); }
 #quickLog::backdrop { background:#000b; }
 #quickForm { padding:12px 20px max(24px, env(safe-area-inset-bottom)); }
@@ -192,7 +192,7 @@ form[aria-busy=true] button[type=submit]::before { content:""; display:inline-bl
   #mobileDock .mobile-nav-link { display:none; }
   #mobileDock #chatLauncher { position:fixed; z-index:40; bottom:24px; right:24px; transform:none; }
   .topbar { padding-block:22px; }
-  .admin-entry { top:48px; right:auto; left:24px; }
+  .admin-entry { position:absolute; top:48px; left:24px; }
   #settingsModal:has(.admin-entry) .settings-tabs { margin-top:54px; }
 }
 @media (min-width:1024px) {

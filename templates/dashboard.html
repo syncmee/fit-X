@@ -160,7 +160,6 @@
     #coachForm { padding: .5rem .5rem max(.5rem, env(safe-area-inset-bottom)); }
     #coachForm > div { padding: .25rem .5rem; }
     #coach-environment { max-height: 25%; overflow-y: auto; }
-    #settingsModal .modal-content { max-height: 100% !important; }
 
   }
   @media (max-width: 359px) {
@@ -406,17 +405,22 @@
 
   /* All five settings destinations stay visible on phones. */
   @media (max-width: 767px) {
-    #settingsModal { padding: 0; align-items: flex-end; }
+    /* The visual viewport shrinks with the keyboard. Reserve the notch
+       clearance on the overlay so the entire sheet stays below it. */
+    #settingsModal { padding: max(6dvh, var(--header-clearance)) 0 0; align-items: flex-end; }
     #settingsModal .modal-content {
-      height: 94vh;
-      max-height: 94vh;
+      height: 100%;
+      max-height: 100%;
       border-radius: 1.25rem 1.25rem 0 0;
     }
 
     #settingsModal input,
     #settingsModal select { font-size: 16px; }
     #settingsModal h2 { font-size: 1.35rem; }
-    #settingsModal .modal-content > div:first-of-type { padding: 12px 6px 8px; }
+    #settingsModal .modal-content > div:first-of-type { padding: 6px 6px 8px; }
+    #settingsModal .settings-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; padding-inline: 10px 2px; }
+    #settingsModal .settings-heading > span { margin-right: auto; }
+    #settingsModal .settings-heading :is(button,.admin-entry) { position: static; }
     #settingsModal .settings-scroll { padding: 16px 16px max(24px,env(safe-area-inset-bottom)); }
     #settingsModal .settings-tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
     #settingsModal .settings-nav { text-align: center; padding: 7px 0; flex-direction: column; gap: 4px; font-size: 13px; }
@@ -900,12 +904,14 @@
 <!-- ===================== SETTINGS MODAL ===================== -->
 <div id="settingsModal" role="dialog" aria-modal="true" aria-label="Settings" class="modal-overlay fixed inset-0 z-[60] flex items-center justify-center p-4">
   <div class="modal-content w-full max-w-4xl h-[85vh] glass-strong rounded-2xl flex flex-col md:flex-row overflow-hidden relative">
-    <button aria-label="Close settings" onclick="closeSettings()" class="absolute flex items-center justify-center top-0 right-2 text-gray-400 hover:text-white transition z-10">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-    </button>
     <div class="w-full md:w-56 border-b md:border-b-0 md:border-r border-white/5 p-4 flex-shrink-0">
-      <div class="text-xs font-mono uppercase tracking-wider text-gray-500 mb-4 px-2">Settings</div>
-      {% if user.is_admin %}<a class="admin-entry" href="{{ url_for('admin.dashboard') }}">Admin {{ symbol('next',15) }}</a>{% endif %}
+      <div class="settings-heading mb-4 px-2">
+        <span class="text-xs font-mono uppercase tracking-wider text-gray-500">Settings</span>
+        {% if user.is_admin %}<a class="admin-entry" href="{{ url_for('admin.dashboard') }}">Admin {{ symbol('next',15) }}</a>{% endif %}
+        <button type="button" aria-label="Close settings" onclick="closeSettings()" class="absolute flex items-center justify-center top-0 right-2 text-gray-400 hover:text-white transition z-10">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
       <div class="settings-tabs flex flex-row md:flex-col gap-1 relative">
         <button onclick="switchSettingsTab('biometrics')" aria-current="true" class="settings-nav active flex-shrink-0" data-tab="biometrics">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
