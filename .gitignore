@@ -1,12 +1,18 @@
+# Local configuration and credentials
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python environments, runtime data and caches
 .venv/
 venv/
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
-instance/*.db
-instance/*.sqlite*
+instance/
 .claude/
 .mcp.json
 *.stackdump
@@ -18,6 +24,11 @@ Claude Code Setup — Existing Flask Fitness App.md
 .coverage
 htmlcov/
 .idea/
+.vscode/
+.codex/
+.ua/
+.DS_Store
+Thumbs.db
 test_onboarding.py
 .flask_dev.log
 
@@ -34,11 +45,11 @@ plan_prototype_output.json
 /_composer_email_test.py
 /_prod_email_push.py
 
-# SEO audit raw page snapshots (reports are committed, fetches are regenerable)
-fitness-app-b0wl.onrender.com-audit/pages/
+# Regenerable audit output. Published reports live in docs/audits/.
+/fitness-app-b0wl.onrender.com-audit/
+/audit_foods.csv
+/food_data_fixes.candidate.json
 node_modules/
-instance/_lh_cookie.txt
-instance/_lh_cookie_base.txt
 
 # Local-only project docs (kept on disk, never shipped)
 changes.md

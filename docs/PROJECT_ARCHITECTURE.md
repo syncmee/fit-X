@@ -1,193 +1,85 @@
-# fiT — Project Architecture
+# fiT-X architecture
 
-> Reference map of the existing Flask application. Written during the initial audit (2026-08-26).
-> Purpose: understand the system **before** changing it. See also [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md).
+[Project overview](../README.md) · [Design system](DESIGN_SYSTEM.md) · [Deployment](../README.md#deployment)
 
----
+[main.py](../main.py) exports `app` for Gunicorn and starts the development server when run directly. [The application factory](../app/__init__.py) configures SQLAlchemy, Flask-Login, OAuth, request limits and template helpers. Importing the application initializes the configured database. Use a separate database for local tests and maintenance scripts.
 
-## 1. Overview
+## Request flow
 
-**fiT** (dashboard brand: **fiT-X**) is a server-rendered Flask fitness web app. Users sign up, complete an onboarding profile, and land on a dashboard that shows a calorie target, BMI summary, a weight-trend chart, upcoming workouts, and a chat-style "coach" panel. It is deployed on Render with gunicorn.
+| Area | Entry points | Responsibilities |
+| --- | --- | --- |
+| Accounts | [routes.py](../app/routes.py), [validation.py](../app/validation.py) | Email and Google sign-in, onboarding, public pages and the root-scoped service worker |
+| Dashboard | [dashboard.py](../app/dashboard.py), [responses.py](../app/responses.py) | Authenticated views, coach messages, profile changes, meal and workout actions |
+| Coach | [coach/](../app/coach) | Prompt construction, provider requests, rule-based parsing and applying structured actions |
+| Nutrition | [foods.py](../app/foods.py), [meal_preview.py](../app/meal_preview.py) | Catalogue matching, portions, meal review and validation |
+| Training | [activities.py](../app/activities.py), [plans.py](../app/plans.py) | Activity matching and session plans |
+| Progress | [health.py](../app/health.py), [challenges.py](../app/challenges.py) | Health estimates, challenge progress and badge awards |
+| Reminders | [cron.py](../app/cron.py), [emails.py](../app/emails.py), [push.py](../app/push.py) | Scheduled delivery and maintenance |
+| Administration | [admin.py](../app/admin.py), [admin.js](../static/admin.js) | Role checks, account actions, content management, analytics and announcements |
 
-- **Language / framework:** Python + Flask (app-factory pattern)
-- **Templating:** Jinja2, server-rendered HTML
-- **Styling / JS:** Tailwind (CDN) + Flowbite + ApexCharts, all inline in templates
-- **ORM:** SQLAlchemy (via Flask-SQLAlchemy)
-- **Auth:** Flask-Login (session cookies)
-- **DB:** SQLite in dev (`instance/userdata.db`), PostgreSQL in prod (`DATABASE_URL`)
+### Browser and server
 
-> **Do NOT migrate this to React/Next/Vue or rewrite the architecture.** The goal is to improve, extend, debug, and polish the existing Flask app in place.
+Flask renders [dashboard.html](../templates/dashboard.html) with [view partials](../templates/_dashboard_views.html) and [chart configuration](../templates/_dashboard_charts.html). Tab changes happen locally. Dashboard mutations use [dashboard-actions.js](../static/dashboard-actions.js) and [dashboard-coach.js](../static/dashboard-coach.js). After a save, `refreshDashboardData()` fetches new server-rendered sections and updates the chart data. It leaves the live chat and draft in place. [Dashboard section tests](../tests/test_dashboard_sections.py) check the agreement between the template and the refresh list.
 
----
+Admin navigation fetches server-rendered HTML and replaces the navigation and main region. CSV exports and announcement previews use normal browser navigation.
 
-## 2. Application structure
+## Route reference
 
+The browser uses a session cookie. [CSRF validation](../app/security.py) checks the `csrf_token` form field or `X-CSRFToken` header on writes. Enhanced forms use `X-Requested-With: fetch`. Response formats vary by route.
+
+| Method | Route | Result |
+| --- | --- | --- |
+| GET, POST | `/login`, `/onboarding` | Render or submit a form. Successful enhanced submissions return `ok` and `destination`. |
+| GET | `/auth/google`, `/auth/google/callback`, `/logout` | OAuth and session redirects |
+| GET | `/dashboard` | Redirect to sign-in or onboarding if needed, otherwise render the app |
+| POST | `/coach/message` | Accept `message` and return `ok`, `reply` and `action` to enhanced clients |
+| GET | `/meals/search` | Query the catalogue or retrieve previous meals |
+| POST | `/meals/preview`, `/meals/confirm` | Preview a description, then validate and save the reviewed items |
+| POST | `/meals/add`, `/meals/<id>/delete`, `/water/add` | Add a manual meal, remove an entry or log water |
+| POST | `/workouts/<id>/edit`, `/workouts/<id>/done`, `/workouts/<id>/delete` | Reschedule, complete or remove a session |
+| POST | `/settings/profile`, `/settings/reminders`, `/settings/nudges`, `/profile/timezone` | Update profile, preferences or local offset |
+| POST | `/push/subscribe`, `/push/unsubscribe` | Manage device subscriptions |
+| POST | `/challenges/<id>/join`, `/challenges/<id>/leave` | Change challenge participation |
+| GET, POST | `/admin/` and subroutes | Manage users, exercises, food, challenges, coach monitoring and announcements |
+
+### Coach actions
+
+The server first checks for a training-environment reply or a confident catalogue match. Available AI providers share a deadline. Gemini is tried first, then Groq. The rules parser handles supported requests when provider calls are unavailable.
+
+The provider response is internal. For example, a request to schedule a run can produce the following structure.
+
+```json
+{
+  "reply": "I scheduled a 30-minute run for tomorrow at 7 AM.",
+  "actions": [
+    {
+      "type": "schedule_workout",
+      "title": "Run",
+      "days_ahead": 1,
+      "time_24h": "07:00",
+      "duration_minutes": 30
+    }
+  ]
+}
 ```
-Fitness-App-1/
-├── main.py                # Entrypoint: imports app, create_all(), app.run()
-├── Procfile               # web: gunicorn main:app --bind 0.0.0.0:$PORT
-├── requirements.txt
-├── .env.example           # ⚠ contains a real Postgres credential (see §11)
-├── instance/
-│   └── userdata.db        # dev SQLite DB (currently tracked in git — see §11)
-├── app/
-│   ├── __init__.py        # create_app(): config, extensions, before_request, blueprint, CLI
-│   ├── config.py          # Config class (env-driven)
-│   ├── extensions.py      # db, login_manager, migrate singletons
-│   ├── models.py          # User, WeightLog, ScheduledWorkout, CoachMessage, MealEntry, WaterLog
-│   ├── routes.py          # main_bp — homepage, auth, onboarding, logout
-│   ├── dashboard.py       # dashboard_bp — ONE file with all dashboard logic:
-│   │                      #   health math (BMI + EER calories), the AI coach
-│   │                      #   (Gemini, JSON actions; rule parser as fallback),
-│   │                      #   context builder, /dashboard + /coach/message +
-│   │                      #   /meals/* + /water/add + /workouts/<id>/done
-│   ├── security.py        # custom CSRF token generation + validation
-│   ├── validation.py      # signup / login / onboarding form validators
-│   └── data/
-│       └── bmiagerev.csv  # CDC BMI-for-age percentile lookup table
-├── templates/
-│   ├── homepage.html      # marketing landing (welcome/about/plans/mission)
-│   ├── login.html         # combined sign-in + sign-up
-│   ├── onboarding.html    # multi-step profile capture (the live flow)
-│   └── dashboard.html     # main app screen (fiT-X dashboard, the only dashboard file)
-└── static/
-    └── logos/             # build.png, build-white.png
-```
 
-### App factory (`app/__init__.py`)
-`create_app(config_class=Config)` performs, in order:
-1. Creates the Flask app with instance-relative config; resolves `templates/` and `static/` from the project root.
-2. `db.init_app`, `login_manager.init_app`, and `migrate.init_app` (if Flask-Migrate is importable).
-3. Registers `validate_csrf_request` as a **`before_request`** hook (see §7).
-4. Exposes `csrf_token` as a Jinja global so templates can render `{{ csrf_token() }}`.
-5. Registers the `main_bp` blueprint.
-6. Registers an `init-db` CLI command.
+[actions.py](../app/coach/actions.py) handles `log_weight`, `log_meal`, `log_water`, `schedule_workout`, `complete_workout` and `join_challenge`. The browser queues messages to preserve conversation order. For forms that supply `idempotency_key`, reuse the same token when retrying the same request. A user-scoped database constraint prevents a second application of a claimed token across workers.
 
-A module-level `app = create_app()` is created so `main:app` (gunicorn) and `from app import app` (main.py) both resolve.
+## Storage and jobs
 
----
+[models.py](../app/models.py) defines the account, activity records, coach history, catalogue, challenges, subscriptions and administrative audit log. The default development database is SQLite. Production uses PostgreSQL through `DATABASE_URL`.
 
-## 3. Routes
+- **Time.** [timeutil.py](../app/timeutil.py) uses the browser-reported offset for activity timestamps. Use `effective_date` and `day_bounds` for the 04:30 local rollover.
+- **Schema.** Startup creates missing tables and applies compatibility changes. Check the target database and the [migration history](../migrations/versions) before applying `python -m flask --app main db upgrade`. Creating tables and recording an Alembic revision are separate operations.
+- **Jobs.** GitHub Actions calls `GET /cron/send-reminders` and `GET /cron/daily-challenges` with the `X-Cron-Secret` header. The first checks workouts, challenge reminders and engagement nudges. The second handles challenge state transitions and expired windows.
 
-| Endpoint | Methods | Auth | Purpose |
-|---|---|---|---|
-| `main.homepage` `/` | GET | public | Marketing landing (`homepage.html`) |
-| `main.login` `/login` | GET, POST | public | Combined sign-in / sign-up (`form_type` field) |
-| `main.onboarding` `/onboarding` | GET, POST | login req. | Capture profile; set `onboarding` flag |
-| `main.logout` `/logout` | GET/POST | login req. | Log out |
-| `/test` | GET | public | Legacy — **redirects to homepage** |
-| `dashboard.dashboard` `/dashboard` | GET | login req. | fiT-X app screen (`dashboard_bp`, logic in `app/dashboard.py`) |
-| `dashboard.coach_message` `/coach/message` | POST | login req. | Handle a coach chat message (`dashboard_bp`) |
-| `dashboard.meals_add` `/meals/add` | POST | login req. | Add a MealEntry (name, type, kcal, P/C/F) |
-| `dashboard.meals_delete` `/meals/<id>/delete` | POST | login req. | Remove a MealEntry |
-| `dashboard.water_add` `/water/add` | POST | login req. | Log a WaterLog amount in ml |
-| `dashboard.workout_done` `/workouts/<id>/done` | POST | login req. | Mark a ScheduledWorkout completed |
+## Installed app
 
-`dashboard._build_dashboard_context()` (in `app/dashboard.py`) assembles the dashboard payload: identity/phase labels, calorie target (`estimate_calorie_target`), BMI summary (`build_bmi_summary`), weight stats (delta, 7-day average, chart series from `WeightLog` rows), logging streak, goal progress % toward `target_weight`, upcoming `ScheduledWorkout`s + a 7-day week strip, and recent `CoachMessage`s for the chat console.
+[The manifest](../static/manifest.json) opens `/dashboard`. [The registration script](../templates/_pwa.html) checks for updates on return to the foreground. [The launch overlay](../templates/_launch.html) runs once per eligible standalone window. [The service worker](../static/sw.js) fetches navigations from the server and falls back to the public offline page. Its caches hold static assets and selected font and chart resources. Dashboard HTML and personal records are excluded.
 
----
+## Historical reports
 
-## 4. Data model (`app/models.py`)
+- [Mobile Lighthouse measurements](lighthouse/phase-d-results.md)
+- [SEO audit from September 2026](audits/seo-2026-09-29/FULL-AUDIT-REPORT.md)
 
-| Model | Key fields | Notes |
-|---|---|---|
-| **User** (`UserMixin`) | name, email, password hash, `onboarding_complete`; profile: gender, age, height, weight, start_weight, target_weight, activity_level, diet, goal | `set_password` / `check_password` via Werkzeug. Relationships to the three below. |
-| **WeightLog** | weight, date, user_id | Time series powering the weight chart. |
-| **ScheduledWorkout** | title, scheduled_for, duration_minutes, status (default `"scheduled"`), notes, user_id | Created by the coach parser or onboarding. |
-| **CoachMessage** | role, content, created_at, user_id | Chat transcript (`role` = user / assistant). |
-| **MealEntry** | name, meal_type (breakfast/lunch/dinner/snack), calories, protein, carbs, fats, logged_at, user_id | Powers nutrition tab, macro donut, calorie net, daily intake ring. |
-| **WaterLog** | amount_ml, logged_at, user_id | Powers the hydration card. |
-
-**Workout philosophy:** sessions are tracked as *activity type + duration + date* (`ScheduledWorkout`, status scheduled/completed) — deliberately gym-agnostic so yoga, running, combat sports, and pilates count the same as lifting. There are no set/rep/1RM/muscle-recovery models by design.
-
-**Gaps vs. the product wishlist (brief §11):** body measurements (waist/chest/arms/body-fat) still have no model — the Progress card shows an honest "coming soon" state.
-
----
-
-## 5. Data flow
-
-**Onboarding →** POST `/onboarding` is validated by `validation.validate_onboarding_form`, writes profile fields onto the current `User`, sets `onboarding = True`, and redirects to the dashboard.
-
-**Dashboard →** `_build_dashboard_context()` in `app/dashboard.py` reads the user + their logs, derives calorie target and BMI, builds the weight series, and renders `dashboard.html` (the fiT-X UI).
-
-**Coach →** POST `/coach/message` (in `app/dashboard.py`) passes the text to `process_coach_message`, which **rule-parses** it (regex/keyword) to optionally log a weight, schedule a workout, or capture a meal/workout note, then persists both the user message and the assistant reply as `CoachMessage` rows and redirects back to `/dashboard#coach`, where the chat console auto-opens.
-
----
-
-## 6. Health / domain logic (inside `app/dashboard.py`)
-
-Self-contained, standards-based, and worth preserving (now housed in the dashboard module):
-- **Calorie target** — Mifflin-St Jeor BMR × activity multiplier (TDEE), adjusted by the pace the user chose on the onboarding slider (`User.pace`: ±kg/week × 7700 kcal / 7 days). This is intentionally the same math as the onboarding preview, so the number shown at signup is the number on the dashboard.
-- **Macro targets** — protein 2.2 / 1.8 / 2.0 g/kg (cut / gain / maintain), fats 25% of calories, carbs fill the remainder — same as the onboarding preview.
-- `calculate_bmi` and `build_bmi_summary` (returns label + Tailwind color class).
-- **CDC BMI-for-age percentiles** looked up from `app/data/bmiagerev.csv`, cached with `@lru_cache`.
-
-This logic is domain-correct — treat changes here as higher-risk and verify against the source equations. If you change one side (onboarding JS or backend), change both.
-
----
-
-## 7. Authentication & security
-
-- **Sessions:** Flask-Login; `login_manager.login_view = "main.login"`. Passwords hashed with Werkzeug.
-- **Cookies (`config.py`):** `SESSION_COOKIE_HTTPONLY = True`, `SAMESITE = "Lax"` (env-overridable), `SECURE` on in production. Remember-cookie mirrors these.
-- **CSRF (custom, not Flask-WTF):** `security.generate_csrf_token()` stores a `secrets.token_urlsafe(32)` in the session; `validate_csrf_request()` runs as a `before_request` on `POST/PUT/PATCH/DELETE`, compares with `secrets.compare_digest`, and `abort(400)` on mismatch. Every form posts a `{{ csrf_token() }}` hidden field.
-
----
-
-## 8. Database & deployment
-
-- **Dev:** SQLite at `instance/userdata.db`. **Prod:** PostgreSQL via `DATABASE_URL` (Render; `psycopg2`).
-- **Schema creation:** `db.create_all()` (in `main.py` and the `init-db` CLI command). **Flask-Migrate is installed but there is no `migrations/` directory** — schema changes are not versioned. This is fine for greenfield dev but risky for evolving a production schema (see §10).
-- **Serving:** `Procfile` → `gunicorn main:app --bind 0.0.0.0:$PORT`.
-
----
-
-## 9. External services & dependencies
-
-- **Active at runtime:** none. No third-party API is called during a normal request.
-- **The AI coach runs on Gemini** (`GEMINI_API_KEY` / `GEMINI_MODEL` in `.env`, loaded via `app/config.py`). The model returns strict JSON actions (log_weight / log_meal / log_water / schedule_workout / complete_workout) which `app/dashboard.py` applies to the DB. Without a key — or on any API failure — the original rule-based parser takes over, so the coach never breaks. The old `OPENAI_*` config entries were replaced.
-- **Declared-but-unused libraries:** `reportlab` + `pdfcrowd` (PDF export — no route uses them), `Authlib` (OAuth — no route uses it). These hint at planned/abandoned features.
-- **Frontend libraries (CDN):** Tailwind, Flowbite 2.5.2, ApexCharts (dashboard chart), PureCounter (homepage stats).
-
----
-
-## 10. Known technical debt
-
-1. **No template inheritance.** There is no `base.html`; each template re-declares its `<head>`, Tailwind config, and `.glass-card` CSS (with subtly different values). This is the single biggest maintainability drag. *(Detail in [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md).)*
-2. **Three conflicting color systems** across pages (product green/yellow vs. marketing orange vs. a stray blue). Branding is inconsistent between landing and app.
-3. **`Inter` is configured but never loaded** (no Google Fonts `<link>`), so it silently falls back to system sans everywhere.
-4. **`test.html` is broken dead code** — a stub onboarding prototype full of placeholder comments, fields that don't match the real flow (`fitness_level`, `equipment[]`, `protein_goal`), and inline scripts that reference non-existent DOM IDs (`age-slider`, `onboarding-form`, `step1`) and will throw on load. Its `/test` route only redirects home. Safe to delete or quarantine.
-5. **Flask-Migrate installed but unused.** No migration history; schema evolves only via `create_all()`.
-6. **No migrations.** New columns ship as guarded `ALTER TABLE` statements in `create_app()` (e.g. `scheduled_workout.calories_burned`); consider adopting Alembic before the schema grows further.
-7. **Unused dependencies & config** (`reportlab`, `pdfcrowd`, `Authlib`, OpenAI config) add confusion and supply-chain surface.
-8. **Unpinned deps:** `flask_login` and `flask_sqlalchemy` have no version pins in `requirements.txt`.
-9. **`homepage.html` and `test.html` are missing `<!DOCTYPE html>`.**
-10. **Hotlinked hero images** from Pexels/Unsplash (external availability risk).
-11. **Security items (flagged, not modified — brief §14):**
-    - Live `ANTHROPIC_AUTH_TOKEN` in `.claude/settings.json`, and `.claude/` is **not** in `.gitignore` → would leak if committed.
-    - A **real Postgres password** is committed in `.env.example` (rotate + replace with a placeholder).
-    - `SECRET_KEY` falls back to `"dev-secret-key-change-me"` when unset.
-    - `instance/userdata.db` is tracked in git (contains user data).
-    - `ANTHROPIC_BASE_URL` routes API traffic through the third-party `agentrouter.org`.
-
----
-
-## 11. Areas that should NOT be rewritten
-
-Per the brief, and confirmed by the audit, preserve these:
-
-- **The Flask app-factory + two-blueprint architecture** (`main_bp` for auth/pages, `dashboard_bp` for the app screen). It is clean and correct.
-- **Server-rendered Jinja templates.** Do not introduce a SPA/React frontend to "modernize" UI.
-- **The custom CSRF mechanism.** It works; don't swap in Flask-WTF without a concrete reason.
-- **The health/EER + CDC-percentile logic** (now in `app/dashboard.py`). It is domain-accurate; change only with care and verification.
-- **Flask-Login authentication.** Keep it.
-- **The working login / onboarding / dashboard / coach flows.** Improve them incrementally (§13 of the brief) — don't replace them wholesale.
-
----
-
-## 12. Suggested improvement order (non-binding)
-
-1. **Foundation:** add `base.html` + one shared design-token/Tailwind config; unify the palette; load Inter. *(Highest leverage, zero backend risk.)*
-2. **Hygiene:** rotate the two exposed secrets; gitignore `.claude/` + `*.stackdump`; decide on tracking `instance/userdata.db`; remove `test.html`.
-3. **Then features (need new models first):** nutrition/macros, set/rep/RPE workout tracking, personal records, richer progress charts.
-4. **Verify UI in-browser** with Playwright (desktop/tablet/mobile) before marking anything done.
+These reports describe the builds measured at the time.

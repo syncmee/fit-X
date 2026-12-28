@@ -1,4 +1,6 @@
 requests==2.32.3
+# ReportLab installs chardet. Requests 2.32.3 expects a version below 6.
+chardet==5.2.0
 Flask==3.0.3
 Werkzeug==3.0.3
 gunicorn==23.0.0

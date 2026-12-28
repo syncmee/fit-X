@@ -4,7 +4,23 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:css
+      - name: Verify the committed stylesheet
+        run: git diff --exit-code -- static/css/app.css
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -14,4 +30,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --upgrade pip
       - run: pip install -r requirements.txt
+      - name: Verify the food audit preserves the curated catalogue
+        run: |
+          python -I scripts/audit_foods.py
+          python -I scripts/apply_audit_fixes.py
+          test -s food_data_fixes.candidate.json
+          git diff --exit-code -- app/data/
       - run: python -m unittest discover -s tests -v

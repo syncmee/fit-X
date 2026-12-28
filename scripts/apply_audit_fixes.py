@@ -1,5 +1,7 @@
-"""Generate app/data/food_data_fixes.json from audit_foods.csv — reviewed,
-class-based corrections for the flagged rows. kcal/macros stay per 100 g.
+"""Generate candidate corrections for flagged rows. Values stay per 100 g.
+
+The shipped catalogue has additional hand-reviewed overrides. Compare the
+candidate with app/data/food_data_fixes.json before applying individual changes.
 
 Classes (pattern -> treatment):
   Soups/consommes   fat is inflated (9-17 g in clear soups); trust kcal,
@@ -11,7 +13,8 @@ Classes (pattern -> treatment):
 Everything else in the audit (oils, ghee, nuts, seeds, dry coconut) is
 genuinely energy-dense and stays untouched.
 
-Run:  python -I scripts/apply_audit_fixes.py
+Run python -I scripts/audit_foods.py first to regenerate the local report.
+Then run python -I scripts/apply_audit_fixes.py.
 """
 
 import csv
@@ -22,7 +25,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 AUDIT = REPO / "audit_foods.csv"
-OUT = REPO / "app" / "data" / "food_data_fixes.json"
+OUT = REPO / "food_data_fixes.candidate.json"
 
 # Deep-fried / rich classes: (pattern, fat cap g/100 g)
 FAT_CAPS = [
@@ -95,7 +98,11 @@ def fat_cap(name: str) -> float | None:
 
 
 def main() -> int:
-    audit = list(csv.DictReader(open(AUDIT, encoding="utf-8")))
+    if not AUDIT.is_file():
+        print("Run python -I scripts/audit_foods.py to create audit_foods.csv first.", file=sys.stderr)
+        return 1
+    with AUDIT.open(encoding="utf-8", newline="") as source:
+        audit = list(csv.DictReader(source))
     updates: dict[str, dict] = {}
     kept: list[str] = []
 
@@ -165,6 +172,7 @@ def main() -> int:
 
     OUT.write_text(json.dumps({"updates": updates, "drops": [], "kept": kept},
                               ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote {OUT.name} for review. The shipped catalogue is unchanged.")
     print(f"{len(audit)} flagged rows -> {len(updates)} fixes, {len(kept)} kept as-is, 0 dropped")
     print("\nsample fixes:")
     for name, fix in list(updates.items())[:12]:
