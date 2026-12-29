@@ -139,6 +139,7 @@ coachChat.addEventListener('submit', event => {
   if (sendCoach(message)) {
     cancelVoice();
     coachInput.value = '';
-    coachInput.focus();
+    if (matchMedia('(pointer: coarse)').matches) coachInput.blur();
+    else coachInput.focus({preventScroll: true});
   }
 });

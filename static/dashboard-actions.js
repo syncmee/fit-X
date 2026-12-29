@@ -298,13 +298,40 @@ document.querySelectorAll('div[role=button]').forEach(button => button.addEventL
 
 if (window.visualViewport) {
   const viewport = window.visualViewport;
+  let frame, settle;
+  const editing = () => document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
   const adjust = () => {
-    // Browser magnification is not a keyboard resize.
-    if (Math.abs(viewport.scale - 1) > 0.01) return;
-    document.body.style.setProperty('--viewport-top', viewport.offsetTop + 'px');
-    document.body.style.setProperty('--viewport-height', viewport.height + 'px');
+    const style = document.body.style;
+    // Never retain the keyboard's smaller viewport after blur or browser zoom.
+    if (!editing() || Math.abs(viewport.scale - 1) > .01) {
+      style.removeProperty('--viewport-top');
+      style.removeProperty('--viewport-height');
+      return;
+    }
+    // The keyboard can also close while the input retains focus.
+    const availablePan = document.documentElement.clientHeight - viewport.height;
+    style.setProperty('--viewport-top', Math.max(0, Math.min(availablePan, viewport.offsetTop)) + 'px');
+    style.setProperty('--viewport-height', viewport.height + 'px');
   };
-  viewport.addEventListener('resize', adjust);
-  viewport.addEventListener('scroll', adjust);
-  adjust();
+  const schedule = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(adjust);
+  };
+  viewport.addEventListener('resize', schedule);
+  viewport.addEventListener('scroll', schedule);
+  window.addEventListener('pageshow', schedule);
+  document.addEventListener('focusin', schedule);
+  document.addEventListener('focusout', () => {
+    schedule();
+    // Safari may finish panning the page after the last viewport event.
+    // Dashboard content scrolls inside main, independently of the page.
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      adjust();
+      if (Math.abs(viewport.scale - 1) < .01 && window.scrollY && !editing()) {
+        window.scrollTo(0, 0);
+      }
+    }, 400);
+  });
+  schedule();
 }

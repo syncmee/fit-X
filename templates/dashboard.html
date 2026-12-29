@@ -244,7 +244,7 @@
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease, width 0.3s ease, height 0.3s ease;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease, width 0.3s ease;
   }
   .chat-window.active {
     visibility: visible;
@@ -783,7 +783,7 @@
         <input type="hidden" name="idempotency_key" value="{{ idempotency_key() }}">
         <div class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-4 py-3 focus-within:border-green">
           {{ mic('voiceCoach') }}
-          <input id="coachInput" aria-label="Ask coach" type="text" name="message" placeholder="Ask fiT-X…" autocomplete="off" required class="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-gray-600" />
+          <input id="coachInput" aria-label="Ask coach" type="text" name="message" placeholder="Ask fiT-X…" autocomplete="off" enterkeyhint="send" required class="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-gray-600" />
           <button type="submit" class="text-xs font-mono font-semibold text-green border border-green/30 px-2 py-1 rounded hover:bg-green/10 transition">Send</button>
         </div>
         <p id="voiceStatus" role="status" class="text-sm text-yellow"></p>

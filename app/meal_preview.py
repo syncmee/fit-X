@@ -123,8 +123,45 @@ def _ai_items(user, text):
 
 def _food_parts(text):
     text = foods.normalize_quantities(text)
-    parts = re.split(r"[,;+\n&]|\b(?:and|aur|plus)\b", text, flags=re.I)
+    parts = re.split(r"[,;+\n&]|\.(?=\s)|\b(?:and|aur|plus|then)\b", text, flags=re.I)
     return [part.strip().rstrip(".!") for part in parts if part.strip().rstrip(".!")]
+
+
+_SLOT = re.compile(r"\b(breakfast|lunch|dinner|snacks?)\b", re.I)
+
+
+def _meal_groups(parts):
+    """A leading label applies forward, a trailing label ends the preceding list."""
+    active = None
+    pending = []
+    for part in parts:
+        markers = list(_SLOT.finditer(part))
+        if not markers:
+            pending.append(part)
+            continue
+        if len(markers) > 1:
+            raise ValueError("Separate each meal with a comma, for example breakfast: 2 eggs, lunch: 2 rotis.")
+        marker = markers[0]
+        slot = marker[1].lower().rstrip("s")
+        before = re.sub(r"\b(?:(?:for|at|as)(?: my)?|my)$", "", part[:marker.start()].strip(), flags=re.I).strip()
+        after = part[marker.end():].strip(" :-")
+        if after or not before:
+            if before and not re.fullmatch(r"(?:i )?(?:had|ate|log|add|track)", before, re.I):
+                raise ValueError("Separate each meal with a comma so I can match its foods.")
+            for food in pending:
+                yield food, active
+            active = slot
+            pending = []
+            if after:
+                yield after, slot
+        else:
+            for food in pending:
+                yield food, slot
+            yield before, slot
+            active = None
+            pending = []
+    for food in pending:
+        yield food, active
 
 
 def coach_food_list(text, now):
@@ -136,17 +173,29 @@ def coach_food_list(text, now):
     ):
         return None
     parts = _food_parts(text)
-    if len(parts) < 2 or not re.search(r"\d|\b(?:ate|had|log|add|track|drank|some)\b", " ".join(parts), re.I):
+    if not re.search(r"\d|\b(?:ate|had|log|add|track|drank|some)\b", " ".join(parts), re.I):
+        return None
+    slots = {s.lower().rstrip("s") for s in _SLOT.findall(text)}
+    if len(parts) < 2 and len(slots) < 2:
         return None
     if len(parts) > MAX_ITEMS:
         raise ValueError("Describe between 1 and 12 foods at a time.")
-    items = [_local_item(part, now, preview=False) for part in parts]
+    if len(slots) > 1:
+        grouped = list(_meal_groups(parts))
+        if any(not slot for _, slot in grouped) or {slot for _, slot in grouped} != slots:
+            raise ValueError("Name each meal before its foods, for example breakfast: 2 eggs, lunch: 2 rotis.")
+        items = [dict(_local_item(part, now, preview=False), meal_type=slot)
+                 for part, slot in grouped]
+    else:
+        items = [_local_item(part, now, preview=False) for part in parts]
     if not any(item["calories"] for item in items):
         return None
     return items
 
 
 def preview_items(user, text):
+    if len({s.lower().rstrip("s") for s in _SLOT.findall(text)}) > 1:
+        raise ValueError("Log one meal at a time here, or send the whole list to Coach.")
     parts = _food_parts(text)
     if not 1 <= len(parts) <= MAX_ITEMS:
         raise ValueError("Describe between 1 and 12 foods at a time.")

@@ -160,12 +160,13 @@ def _log_fast_meal(user: User, fast_meal: dict, message_text: str, now: datetime
 
 def _save_coach_meal(user, rows, message_text, now, reply):
     local_now = to_user_clock(user, now)
-    slot = re.search(r"\b(breakfast|lunch|dinner|snack)\b", message_text, re.I)
+    slot = re.search(r"\b(breakfast|lunch|dinner|snack)s?\b", message_text, re.I)
     meal_type = slot[1].lower() if slot else _default_meal_type(local_now)
     db.session.add(CoachMessage(role="user", content=message_text, user=user, created_at=local_now))
     if rows:
         for row in rows:
-            db.session.add(MealEntry(**row, meal_type=meal_type, logged_at=local_now, user=user))
+            row.setdefault("meal_type", meal_type)
+            db.session.add(MealEntry(**row, logged_at=local_now, user=user))
         challenge_notes = update_challenges(user, {"kind": "meal", "at": local_now})
         if challenge_notes:
             reply += " " + " · ".join(challenge_notes) + "."
@@ -201,7 +202,12 @@ def process_coach_message(user: User, message_text: str, now: datetime | None = 
         reply = f"Logged {len(rows)} foods (~{total} kcal)."
         if any("~" in item["portion"] for item in items):
             reply += " Estimated portions marked ~."
-        reply += "\n" + "\n".join(row["name"] for row in rows)
+        for row, item in zip(rows, items):
+            if "meal_type" in item:
+                row["meal_type"] = item["meal_type"]
+                reply += f"\n{row['meal_type'].title()} · {row['name']}"
+            else:
+                reply += "\n" + row["name"]
         return _save_coach_meal(user, rows, cleaned_message, now, reply)
     # Fast path: a simple "quantity + food" message with a confident
     # catalogue match is logged in code — no LLM latency, no estimate drift.

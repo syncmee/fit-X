@@ -237,6 +237,32 @@ class DashboardFlowTest(AppContextTestCase):
         self.assertEqual(self.submit("/meals/confirm", **confirm).status_code, 409)
         self.assertEqual(MealEntry.query.filter_by(user_id=self.uid).count(), 10)
 
+    def test_coach_respects_separate_meals_and_portions(self):
+        from app.admin import apply_default_unit_grams, seed_starter_foods
+        seed_starter_foods()
+        apply_default_unit_grams()
+        examples = (
+            ("Breakfast: 2 eggs and a banana, lunch: 2 rotis and some chhole",
+             ["breakfast", "breakfast", "lunch", "lunch"]),
+            ("Two eggs for breakfast, two rotis and 150 g chole for lunch",
+             ["breakfast", "lunch", "lunch"]),
+            ("For breakfast I had 2 eggs, for lunch 1 roti, for dinner 2 eggs",
+             ["breakfast", "lunch", "dinner"]),
+        )
+        for text, slots in examples:
+            with self.subTest(text=text):
+                before = MealEntry.query.count()
+                result = self.submit("/coach/message", message=text,
+                                     idempotency_key=generate_idempotency_key()).get_json()
+                self.assertEqual(result.get("action"), "meal_logged", result)
+                rows = MealEntry.query.order_by(MealEntry.id).all()[before:]
+                self.assertEqual([row.meal_type for row in rows], slots)
+                self.assertIn("2 servings", rows[0].name)
+                for row in rows:
+                    self.assertIn(f"{row.meal_type.title()} · {row.name}", result["reply"])
+                self.assertEqual(self.submit("/meals/preview", text=text).status_code, 400)
+                self.assertEqual(MealEntry.query.count(), before + len(slots))
+
     def test_coach_does_not_partially_log_or_guess_intent(self):
         from app.admin import seed_starter_foods
         seed_starter_foods()

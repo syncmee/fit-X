@@ -9,7 +9,10 @@
 }
 @media (any-pointer: coarse) {
   /* Include nested scroll surfaces while preserving one-finger scroll on both axes. */
-  html:has(body.fitx-app), body.fitx-app, .fitx-app * { touch-action: pan-x pan-y; }
+  /* If the browser magnifies a field, keep pinch-to-return available. */
+  html:not(.is-magnified):has(body.fitx-app),
+  html:not(.is-magnified) .fitx-app,
+  html:not(.is-magnified) .fitx-app * { touch-action: pan-x pan-y; }
 }
 .fitx-app :is(button, a, [role="button"]):active { opacity: .72; }
 .fitx-app :is(button:disabled, [aria-busy="true"]) { cursor: wait; opacity: .65; }
@@ -33,5 +36,8 @@
   .fitx-app :is(button, a, [role="button"]):active { translate: 0 2px; }
 }
 @media (pointer: coarse), (max-width: 767px) {
-  .fitx-app :is(input, textarea, select) { font-size: max(16px, 1rem) !important; }
+  .fitx-app :is(input, textarea, select, [contenteditable="true"]) {
+    font-size: max(17px, 1rem) !important;
+    line-height: 1.3;
+  }
 }
