@@ -1,4 +1,4 @@
-"""Read-only meal suggestions. Never run coach actions or save a conversation."""
+"""Read-only meal parsing shared by the editable preview and coach."""
 from __future__ import annotations
 
 import json
@@ -56,24 +56,32 @@ def search_items(user, query):
     return list(recent.values())
 
 
-def _local_item(text, now):
+def _local_item(text, now, *, preview=True):
     parsed = _parse_meal(text, now)
     if parsed:
         return {"name": parsed["name"], "portion": "1 serving",
                 **{field: parsed[field] for field in NUTRIENTS}}
 
-    # Use the same portion scaling as chat, including for spoken counts.
-    counts = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "half": "0.5"}
-    text = re.sub(r"\b(one|two|three|four|five|half)\b", lambda m: counts[m[0].lower()], text, flags=re.I)
     explicit = bool(re.search(r"\d", text))
-    fast = foods.try_fast_meal(text if explicit else "1 " + text)
+    assume_katori = bool(re.fullmatch(
+        r"(?:(?:i )?(?:ate|had|log|add) )?(?:some )?chole(?: for (?:breakfast|lunch|dinner|snack))?",
+        text, flags=re.I))
+    description = text if explicit else "1 " + text
+    fast = foods.try_fast_meal("150 g chole" if assume_katori else description)
     if fast:
-        portion = f"{fast['quantity']:g} {fast['unit']}"
-        if fast["quantity"] > 1 and fast["unit"] == "serving":
-            portion += "s"
+        qty, unit = fast["quantity"], fast["unit"]
+        if qty > 1:
+            unit = {"serving": "servings", "glass": "glasses", "ball": "balls"}.get(unit, unit)
+        portion = f"{qty:g} {unit}"
+        if fast["unit"] == "ball":
+            portion += f" (~{qty * 25:g} g)"
+        if assume_katori:
+            portion = "~1 katori (150 g)"
+        elif not explicit:
+            portion = "~" + portion
         return {"name": fast["name"][:60], "portion": portion,
                 **{field: fast[field] for field in NUTRIENTS}}
-    if not explicit:
+    if preview and not explicit:
         matches = foods.food_db_matches(text, limit=1)
         if matches and matches[0]["score"] >= 1000:
             return _catalogue_item(matches[0])
@@ -113,16 +121,43 @@ def _ai_items(user, text):
     return []
 
 
+def _food_parts(text):
+    text = foods.normalize_quantities(text)
+    parts = re.split(r"[,;+\n&]|\b(?:and|aur|plus)\b", text, flags=re.I)
+    return [part.strip().rstrip(".!") for part in parts if part.strip().rstrip(".!")]
+
+
+def coach_food_list(text, now):
+    """Only take over clear lists of foods. Never log a subset of a list."""
+    if "?" in text or re.search(
+        r"\b(?:can i|can you|could|should|would|will|how|what|why|if|not|never|don['’]?t|didn['’]?t|"
+        r"did|do|plan|tomorrow|schedule|water|weight|weigh|workout|exercise|run|ran|km|minutes?|"
+        r"kcal|calories|protein|carbs|fats)\b", text, re.I
+    ):
+        return None
+    parts = _food_parts(text)
+    if len(parts) < 2 or not re.search(r"\d|\b(?:ate|had|log|add|track|drank|some)\b", " ".join(parts), re.I):
+        return None
+    if len(parts) > MAX_ITEMS:
+        raise ValueError("Describe between 1 and 12 foods at a time.")
+    items = [_local_item(part, now, preview=False) for part in parts]
+    if not any(item["calories"] for item in items):
+        return None
+    return items
+
+
 def preview_items(user, text):
-    parts = [part.strip() for part in re.split(r"[,;+\n&]|\band\b", text, flags=re.I) if part.strip()]
+    parts = _food_parts(text)
     if not 1 <= len(parts) <= MAX_ITEMS:
         raise ValueError("Describe between 1 and 12 foods at a time.")
     now = user_now(user)
     items = [_local_item(part, now) for part in parts]
-    if any(not item["calories"] for item in items):
-        estimates = _ai_items(user, text)
-        if len(estimates) >= len(items):
-            return estimates
+    missing = [i for i, item in enumerate(items) if not item["calories"]]
+    if missing:
+        estimates = _ai_items(user, ", ".join(parts[i] for i in missing))
+        if len(estimates) == len(missing):
+            for i, estimate in zip(missing, estimates):
+                items[i] = estimate
     return items
 
 
@@ -132,6 +167,11 @@ def confirmed_items(raw):
         items = json.loads(raw) if len(raw) <= 16000 else None
     except (ValueError, RecursionError):
         items = None
+    return validate_items(items)
+
+
+def validate_items(items):
+    """Use identical portion labels and limits for coach and reviewed meals."""
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_ITEMS:
         raise ValueError("Confirm between 1 and 12 foods.")
     rows = []

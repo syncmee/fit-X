@@ -156,6 +156,12 @@ form[aria-busy=true] button[type=submit]::before { content:""; display:inline-bl
 #mealModal .modal-content { background:var(--raised); }
 #mealModal :is(input:not([type=hidden]),select,textarea) { border-color:var(--outline); background:var(--surface); }
 #mealModal button[type=submit] { min-height:48px; }
+#mealItems { display:grid; gap:6px; grid-template-columns:minmax(0,1fr); }
+#mealItems summary { display:grid; grid-template-columns:minmax(0,1fr) auto 16px; align-items:center; gap:8px; min-height:48px; padding:8px 12px; cursor:pointer; font-size:.875rem; overflow-wrap:anywhere; }
+#mealItems summary::-webkit-details-marker { display:none; }
+#mealItems small { display:block; font-size:.8125rem; color:var(--muted); }
+#mealItems details[open] summary svg { transform:rotate(180deg); }
+#mealItems :is(fieldset,label) { min-width:0; }
 #mealModal .modal-content,#settingsModal .modal-content,.modal-overlay { transition-duration:.22s; }
 @media (max-width:1023px) {
   #chatWindow .coach-shortcuts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:8px 12px; }
@@ -164,9 +170,9 @@ form[aria-busy=true] button[type=submit]::before { content:""; display:inline-bl
 }
 @media (max-width:767px) {
   #quickLog { position:fixed; top:var(--viewport-top,0px); bottom:auto; margin:0 auto; transform:translateY(calc(var(--viewport-height,100dvh) - 100%)); border-radius:24px 24px 0 0; }
-  #mealModal { align-items:end; padding:0; }
-  #mealModal .modal-content { max-height:95%; padding:16px 16px max(16px,env(safe-area-inset-bottom)); border-radius:24px 24px 0 0; }
-  #mealText { height:64px; }
+  #mealModal { align-items:end; padding:var(--header-clearance) 0 0; }
+  #mealModal .modal-content { max-height:100%; padding:16px 16px max(16px,env(safe-area-inset-bottom)); border-radius:24px 24px 0 0; }
+  #mealText { min-height:76px; max-height:144px; field-sizing:content; }
   .fitx-app main { padding-bottom:0; }
   #chatWindow.active { max-height:var(--viewport-height,100dvh); }
   #chatWindow .coach-shortcuts { padding-bottom:4px; }

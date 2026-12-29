@@ -880,6 +880,58 @@ _UNIT_WORDS = {
 
 _QUANTITY_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*([a-z]{1,12})?\b")
 
+_NUMBERS = {word: n for n, word in enumerate(
+    "one two three four five six seven eight nine ten eleven twelve thirteen "
+    "fourteen fifteen sixteen seventeen eighteen nineteen".split(), 1)}
+_TENS = {word: n * 10 for n, word in enumerate(
+    "twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_ONES_RE = "|".join(word for word, n in _NUMBERS.items() if n < 10)
+_SPOKEN = re.compile(
+    rf"\b(?:({_ONES_RE})[ -]hundred(?:[ -](?:and[ -])?)?)?"
+    rf"(?:({'|'.join(_TENS)})(?:[ -]({_ONES_RE}))?|({'|'.join(_NUMBERS)})|(half))\b"
+    rf"|\b({_ONES_RE})[ -]hundred\b", re.I)
+
+
+def normalize_quantities(text: str) -> str:
+    """Convert spoken amounts before splitting lists ('one hundred and fifty')."""
+    def replace(match):
+        hundreds, tens, ones, small, half, whole = (s.lower() if s else "" for s in match.groups())
+        if half:
+            return "0.5"
+        return str(100 * _NUMBERS.get(hundreds or whole, 0) + _TENS.get(tens, 0)
+                   + _NUMBERS.get(ones or small, 0))
+
+    text = _SPOKEN.sub(replace, text)
+    text = re.sub(r"(?<!\w)\.(?=\d)", "0.", text)
+    text = re.sub(r"\b(gms?|grammes?)\b", "grams", text, flags=re.I)
+    text = re.sub(r"\bmillilit(?:er|re)s?\b", "ml", text, flags=re.I)
+    return re.sub(r"\bchhole\b", "chole", text, flags=re.I)
+
+
+# Exact aliases for installations predating these foods. Choco Fills uses
+# Kellogg's Double Chocolaty per 100 g (swiggy.com/instamart/item/LBQY5AQP4G).
+# Veg manchurian matches the cooked estimate in data/food_data_fixes.json.
+# _content_tokens singularizes "Kelloggs" and splits "Kellogg's" into two tokens.
+_FILLS_RE = re.compile(r"(?:kellogg(?: s)? )?chocos? ?fills?")
+_BALL_RE = re.compile(r"(?:veg )?manchurian balls?")
+
+
+def _special_portion(remainder, quantity, unit):
+    name = " ".join(_content_tokens(remainder))
+    if _FILLS_RE.fullmatch(name) and unit in {"g", "gram", "grams", "kg"}:
+        label, values = "Choco Fills (Kellogg's)", (432, 7, 72, 14)
+    elif _BALL_RE.fullmatch(name) and unit in (None, "piece", "pieces"):
+        label, values, unit = "Veg manchurian", (190, 3, 22, 10), "ball"
+    else:
+        return None
+    food = dict(zip(("calories", "protein_g", "carbs_g", "fats_g"), values))
+    food.update(serving="100 g", unit_grams={"ball": 25})
+    totals = compute_meal_from_catalogue(food, quantity, unit)
+    if not totals or totals["calories"] > MEAL_ENTRY_CALORIE_CAP:
+        return None
+    return {"name": label, "quantity": quantity, "unit": unit, "span": name,
+            **{field: totals[field] for field in ("calories", "protein", "carbs", "fats")}}
+
 # Words that may surround the food mention in a simple log ("had 2 rotis",
 # "log 3 eggs", "add 2 rotis to lunch") without making the message complex.
 _EXTRA_FILLER = {
@@ -902,9 +954,11 @@ def try_fast_meal(message_text: str) -> dict | None:
     the computed portion is out of sanity range.
     """
     text = message_text or ""
-    if not text.strip():
+    if not text.strip() or "?" in text:
         return None
-    lowered = text.lower()
+    lowered = normalize_quantities(text.lower())
+    if re.search(r"[-−]\s*\d|\b(?:can i|can you|should|could|would|did|do|not|never)\b", lowered):
+        return None
 
     quantity_match = _QUANTITY_RE.search(lowered)
     if not quantity_match:
@@ -921,6 +975,11 @@ def try_fast_meal(message_text: str) -> dict | None:
     # after an unrecognized unit is food ("2 rotis" keeps "rotis").
     strip_end = quantity_match.end(2) if unit_word is not None else quantity_match.end(1)
     remainder = lowered[:quantity_match.start()] + " " + lowered[strip_end:]
+    if re.search(r"\d", _DISH_65_RE.sub("", remainder)):
+        return None
+    special = _special_portion(remainder, quantity, unit_word)
+    if special:
+        return special
     index = _index()
     pairs = _window_scores(remainder, index)
     if not pairs:

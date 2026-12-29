@@ -193,6 +193,63 @@ class DashboardFlowTest(AppContextTestCase):
         self.assertEqual(MealEntry.query.one().calories, 177)
         self.assertEqual(self.client.get("/meals/search").get_json()["items"][0]["calories"], 177)
 
+    def test_spoken_meal_matches_preview_and_saves_once(self):
+        from app.admin import (apply_default_unit_grams, seed_food_aliases_from_json,
+                               seed_food_data_fixes, seed_indian_foods_from_csv,
+                               seed_staple_foods_from_csv, seed_starter_foods)
+        for seed in (seed_starter_foods, seed_staple_foods_from_csv, seed_indian_foods_from_csv,
+                     seed_food_aliases_from_json, apply_default_unit_grams, seed_food_data_fixes):
+            seed()
+
+        text = ("Two glass milk, fifty grams choco fills, two roti and four "
+                "manchurian balls and some chhole.")
+        numeric = ("I had 2 glasses of milk, 50g Kellogg’s Chocos Fills, 2 rotis, "
+                   "4 manchurian balls & some chhole for lunch.")
+        self.app.config.update(GEMINI_API_KEY="mock")
+        with patch("app.coach.providers.gemini_generate") as provider:
+            items = self.submit("/meals/preview", text=text).get_json()["items"]
+            equivalent = self.submit("/meals/preview", text=numeric).get_json()["items"]
+            self.assertEqual(MealEntry.query.count(), 0)
+            self.assertEqual([i["portion"] for i in items],
+                             ["2 glasses", "50 grams", "2 servings", "4 balls (~100 g)", "~1 katori (150 g)"])
+            self.assertEqual([i["calories"] for i in items], [298, 216, 200, 190, 246])
+            self.assertEqual([i["calories"] for i in equivalent], [i["calories"] for i in items])
+            payload = dict(message=text, idempotency_key=generate_idempotency_key())
+            result = self.submit("/coach/message", **payload).get_json()
+            self.assertEqual(result["action"], "meal_logged")
+            self.assertEqual(self.submit("/coach/message", **payload).status_code, 409)
+            provider.assert_not_called()
+
+        saved = MealEntry.query.filter_by(user_id=self.uid).order_by(MealEntry.id).all()
+        self.assertEqual(len(saved), 5)
+        self.assertEqual(len({(row.meal_type, row.logged_at) for row in saved}), 1)
+        for row, item in zip(saved, items):
+            self.assertIn(item["name"], row.name)
+            self.assertIn(item["portion"], row.name)
+            self.assertIn(row.name, result["reply"])
+            for field in ("calories", "protein", "carbs", "fats"):
+                self.assertEqual(getattr(row, field), item[field])
+        self.assertEqual(CoachMessage.query.count(), 2)
+
+        confirm = dict(items=json.dumps(items), meal_type="dinner",
+                       idempotency_key=generate_idempotency_key())
+        self.assertTrue(self.submit("/meals/confirm", **confirm).get_json()["ok"])
+        self.assertEqual(self.submit("/meals/confirm", **confirm).status_code, 409)
+        self.assertEqual(MealEntry.query.filter_by(user_id=self.uid).count(), 10)
+
+    def test_coach_does_not_partially_log_or_guess_intent(self):
+        from app.admin import seed_starter_foods
+        seed_starter_foods()
+        for message in ("two eggs and xyzabc", "two eggs and 0 eggs", "two eggs and -4 eggs",
+                        "two eggs and 999 eggs", "How many calories in two eggs and one roti?",
+                        "I did not eat two eggs and one roti", "Can I eat two eggs?"):
+            with self.subTest(message=message):
+                result = self.submit("/coach/message", message=message,
+                                     idempotency_key=generate_idempotency_key())
+                self.assertEqual(result.status_code, 200)
+                self.assertNotEqual(result.get_json()["action"], "meal_logged")
+                self.assertEqual(MealEntry.query.count(), 0)
+
     def test_rule_coach_only_logs_completed_runs(self):
         from app.dashboard import process_coach_message
 

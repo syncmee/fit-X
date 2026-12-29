@@ -7,7 +7,10 @@
   min-height: 44px;
   min-width: 44px;
 }
-.fitx-app :is(button, a, [role="button"]) { touch-action: manipulation; }
+@media (any-pointer: coarse) {
+  /* Include nested scroll surfaces while preserving one-finger scroll on both axes. */
+  html:has(body.fitx-app), body.fitx-app, .fitx-app * { touch-action: pan-x pan-y; }
+}
 .fitx-app :is(button, a, [role="button"]):active { opacity: .72; }
 .fitx-app :is(button:disabled, [aria-busy="true"]) { cursor: wait; opacity: .65; }
 .fitx-app :is(input, textarea, select) { font-size: 16px; }

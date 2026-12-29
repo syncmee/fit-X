@@ -1,4 +1,16 @@
 <script>
+// iOS WebKit can start a pinch despite touch-action. Leave single-touch
+// scrolling, browser controls and desktop trackpad gestures alone.
+if (matchMedia("(any-pointer: coarse)").matches) {
+  const stopPinch = event => {
+    if (event.cancelable && document.body?.classList.contains("fitx-app") &&
+        Math.abs((window.visualViewport?.scale ?? 1) - 1) < .01) event.preventDefault();
+  };
+  for (const type of ["gesturestart", "gesturechange"]) {
+    document.addEventListener(type, stopPinch, {capture: true, passive: false});
+  }
+}
+
 // A cold launch opens a new installed-app window. Do not replay during
 // sign-in, a refresh, history restoration, or when returning from another app.
 (() => {

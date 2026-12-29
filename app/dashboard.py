@@ -36,7 +36,8 @@ from sqlalchemy.exc import IntegrityError
 
 from .extensions import db, limiter
 from . import foods as foods_module
-from .meal_preview import MAX_ITEMS, confirmed_items, preview_items, saved_item, search_items
+from .meal_preview import (MAX_ITEMS, coach_food_list, confirmed_items, preview_items,
+                           saved_item, search_items, validate_items)
 from .coach import ENVIRONMENT_ASK, CoachOutcome
 from .coach import providers as providers_module
 from . import cron as cron_module
@@ -149,31 +150,28 @@ def _record_provider_success(name: str) -> None:
 def _log_fast_meal(user: User, fast_meal: dict, message_text: str, now: datetime) -> CoachOutcome:
     """Persist a fast-path meal the matcher computed in code. Mirrors the
     rules path: user + assistant chat rows, challenge sync, same reply shape."""
-    local_now = to_user_clock(user, now)
-    meal_type = _default_meal_type(local_now)
-    db.session.add(CoachMessage(role="user", content=message_text, user=user, created_at=local_now))
-    db.session.add(
-        MealEntry(
-            name=fast_meal["name"],
-            meal_type=meal_type,
-            calories=fast_meal["calories"],
-            protein=fast_meal["protein"],
-            carbs=fast_meal["carbs"],
-            fats=fast_meal["fats"],
-            logged_at=local_now,
-            user=user,
-        )
-    )
-    challenge_notes = update_challenges(user, {"kind": "meal", "at": local_now})
+    row = {key: fast_meal[key] for key in ("name", "calories", "protein", "carbs", "fats")}
     reply = (
         f"Logged {fast_meal['quantity']:g} x {fast_meal['name']} ({fast_meal['unit']}) — "
         f"{fast_meal['calories']} kcal · {fast_meal['protein']}P/{fast_meal['carbs']}C/{fast_meal['fats']}F."
     )
-    if challenge_notes:
-        reply += " " + " · ".join(challenge_notes) + "."
+    return _save_coach_meal(user, [row], message_text, now, reply)
+
+
+def _save_coach_meal(user, rows, message_text, now, reply):
+    local_now = to_user_clock(user, now)
+    slot = re.search(r"\b(breakfast|lunch|dinner|snack)\b", message_text, re.I)
+    meal_type = slot[1].lower() if slot else _default_meal_type(local_now)
+    db.session.add(CoachMessage(role="user", content=message_text, user=user, created_at=local_now))
+    if rows:
+        for row in rows:
+            db.session.add(MealEntry(**row, meal_type=meal_type, logged_at=local_now, user=user))
+        challenge_notes = update_challenges(user, {"kind": "meal", "at": local_now})
+        if challenge_notes:
+            reply += " " + " · ".join(challenge_notes) + "."
     db.session.add(CoachMessage(role="assistant", content=reply, user=user, created_at=local_now, provider="fastpath"))
     db.session.commit()
-    return CoachOutcome(reply=reply, action="meal_logged")
+    return CoachOutcome(reply=reply, action="meal_logged" if rows else "clarification")
 
 
 def process_coach_message(user: User, message_text: str, now: datetime | None = None) -> CoachOutcome:
@@ -191,6 +189,20 @@ def process_coach_message(user: User, message_text: str, now: datetime | None = 
     # model would answer it conversationally and the setting would never save.
     if _looks_like_environment_answer(cleaned_message.lower()):
         return process_coach_message_rules(user, cleaned_message, now)
+    items = coach_food_list(message_text, to_user_clock(user, now))
+    if items:
+        missing = [item["name"] for item in items if not item["calories"]]
+        if missing:
+            reply = ("Nothing logged. I couldn't verify the food or portion for "
+                     + ", ".join(missing) + ". Review the whole meal in Log meal.")
+            return _save_coach_meal(user, [], cleaned_message, now, reply)
+        rows = validate_items(items)
+        total = sum(row["calories"] for row in rows)
+        reply = f"Logged {len(rows)} foods (~{total} kcal)."
+        if any("~" in item["portion"] for item in items):
+            reply += " Estimated portions marked ~."
+        reply += "\n" + "\n".join(row["name"] for row in rows)
+        return _save_coach_meal(user, rows, cleaned_message, now, reply)
     # Fast path: a simple "quantity + food" message with a confident
     # catalogue match is logged in code — no LLM latency, no estimate drift.
     fast_meal = foods_module.try_fast_meal(cleaned_message)

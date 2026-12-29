@@ -122,10 +122,22 @@ function mealError(error) {
 }
 
 function updateTotal() {
-  const kcal = [...rows.querySelectorAll('[name=calories]')].reduce((sum, input) => sum + Number(input.value), 0);
-  byId('mealTotal').textContent = 'Total · ' + kcal + ' kcal';
+  let kcal = 0;
+  for (const row of rows.children) {
+    const fields = row.querySelector('fieldset').elements;
+    row.querySelector('[data-name]').textContent = fields.namedItem('name').value || 'Unnamed food';
+    row.querySelector('[data-portion]').textContent = fields.namedItem('portion').value;
+    const calories = fields.namedItem('calories').value;
+    row.querySelector('[data-energy]').textContent = calories ? calories + ' kcal' : 'Add kcal';
+    kcal += Number(calories);
+  }
+  const count = rows.children.length;
+  byId('mealTotal').textContent = count + (count === 1 ? ' item' : ' items') + ' · ' + kcal + ' kcal';
 }
 rows.addEventListener('input', updateTotal);
+rows.addEventListener('invalid', event => {
+  event.target.closest('details').open = true;
+}, true);
 
 function reviewMeal(items) {
   if (!items.length) return mealError(new Error('No foods found. Try another description.'));
@@ -135,9 +147,12 @@ function reviewMeal(items) {
     for (const input of row.querySelectorAll('input')) {
       input.value = input.name === 'calories' && !item.calories ? '' : item[input.name];
     }
+    row.open = items.length === 1 || !!row.querySelector('input:invalid');
     row.querySelector('button').onclick = () => {
+      const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
-      if (!rows.children.length) backToMeals();
+      if (next) next.querySelector('summary').focus();
+      else { backToMeals(); description.focus(); }
       updateTotal();
     };
     rows.append(row);
@@ -284,6 +299,8 @@ document.querySelectorAll('div[role=button]').forEach(button => button.addEventL
 if (window.visualViewport) {
   const viewport = window.visualViewport;
   const adjust = () => {
+    // Browser magnification is not a keyboard resize.
+    if (Math.abs(viewport.scale - 1) > 0.01) return;
     document.body.style.setProperty('--viewport-top', viewport.offsetTop + 'px');
     document.body.style.setProperty('--viewport-height', viewport.height + 'px');
   };

@@ -823,7 +823,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="flex gap-2">
           <textarea id="mealText" aria-label="What did you eat?" name="text" rows="2" maxlength="500" required
-                    placeholder="Example: 2 eggs and a banana" class="input-field w-full p-3 rounded-xl"></textarea>
+                    placeholder="Example: 2 rotis, some chhole and a glass of milk" class="input-field w-full p-3 rounded-xl"></textarea>
           {{ mic('voiceMeal') }}
         </div>
         <button type="submit" class="fit-primary">Preview meal</button>
@@ -839,13 +839,19 @@
     <form id="mealConfirmForm" action="{{ url_for('dashboard.meals_confirm') }}" method="POST" class="space-y-3 hidden">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="idempotency_key" value="{{ idempotency_key() }}">
-      <p class="text-sm text-gray-400">Review estimates. If you edit a portion, update its calories and macros too.</p>
-      <div id="mealItems" class="space-y-3"></div>
-      <p id="mealTotal" class="text-green text-sm font-mono"></p>
+      <p class="text-sm text-gray-400">Select a food to edit or remove it. If you change the portion, update calories and macros too.</p>
+      <div id="mealItems"></div>
+      <p id="mealTotal" aria-live="polite" class="text-green text-sm font-mono"></p>
       <button type="submit" class="fit-primary">Confirm and save</button>
     </form>
     <template id="mealRow">
-      <fieldset class="bg-white/5 p-3 rounded-xl grid grid-cols-6 gap-2 text-xs text-gray-300">
+      <details class="bg-white/5 rounded-xl">
+        <summary>
+          <span><strong data-name></strong><small data-portion></small></span>
+          <span data-energy></span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+      <fieldset class="p-3 grid grid-cols-6 gap-2 text-xs text-gray-300">
         <label class="col-span-6">Food<input name="name" maxlength="60" required class="input-field rounded-md p-2 mt-1 w-full"></label>
         <label class="col-span-3">Portion<input name="portion" maxlength="40" required class="input-field rounded-md p-2 mt-1 w-full"></label>
         <label class="col-span-3">Calories (kcal)<input name="calories" type="number" min="1" max="10000" inputmode="numeric" required class="input-field rounded-md p-2 mt-1 w-full"></label>
@@ -854,6 +860,7 @@
         {% endfor %}
         <button type="button" class="col-span-6 text-right text-gray-400">Remove item</button>
       </fieldset>
+      </details>
     </template>
     <form id="manualMealForm" action="{{ url_for('dashboard.meals_add') }}" method="POST" class="space-y-4 hidden">
       <p class="text-sm text-gray-400">Enter calories or fill in the macros to calculate them.</p>
