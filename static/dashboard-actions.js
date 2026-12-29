@@ -90,18 +90,16 @@ function mealScreen(panel) {
   mealDialog.querySelector('.modal-content').scrollTop = 0;
 }
 
-function focusMealStep(field) {
-  // On touchscreens the keyboard should open only when a field is tapped.
-  const target = matchMedia('(pointer: fine)').matches ? field : byId('mealTitle');
-  target.focus({preventScroll: true});
+function focusMealStep() {
+  byId('mealTitle').focus({preventScroll: true});
 }
 
 function openMealModal(mealType = byId('mealTypeSelect').dataset.defaultMeal || 'snack') {
-  previousFocus = document.activeElement;
+  previousFocus = document.activeElement.closest('button, a, [role="button"]');
   byId('mealTypeSelect').value = mealType;
   mealDialog.classList.add('active');
   mealScreen(byId('mealStart'));
-  focusMealStep(description);
+  focusMealStep();
   findFood('');
 }
 
@@ -120,7 +118,7 @@ function backToMeals() {
   findFood('');
 }
 byId('mealBack').onclick = backToMeals;
-byId('showManual').onclick = () => { mealScreen(manual); focusMealStep(byId('mealNameInput')); };
+byId('showManual').onclick = () => { mealScreen(manual); focusMealStep(); };
 
 function mealError(error) {
   byId('mealError').textContent = error.message;
@@ -158,7 +156,7 @@ function reviewMeal(items) {
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
       if (next) next.querySelector('summary').focus();
-      else { backToMeals(); focusMealStep(description); }
+      else { backToMeals(); focusMealStep(); }
       updateTotal();
     };
     rows.append(row);
@@ -221,7 +219,7 @@ byId('mealTypeSelect').onchange = () => {
 byId('recentMeals').onclick = () => findFood('');
 byId('searchFoods').onclick = () => {
   if (!description.value.trim()) {
-    focusMealStep(description);
+    focusMealStep();
     return mealError(new Error('Type a food name in the box above to search.'));
   }
   byId('mealError').textContent = '';

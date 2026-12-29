@@ -38,7 +38,6 @@ function quickLog(kind) {
   quickInput.placeholder = spec.example;
   quickInput.value = quickDrafts.get(kind) || '';
   quickDialog.showModal();
-  if (matchMedia('(pointer: fine)').matches) quickInput.focus({preventScroll: true});
 }
 quickDialog.addEventListener('close', () => quickDrafts.set(quickDialog.dataset.kind, quickInput.value));
 quickDialog.addEventListener('click', e => { if (e.target === quickDialog) quickDialog.close(); });
@@ -119,7 +118,7 @@ function sendCoach(message) {
           return;
         }
         coachInput.value = message;
-        coachInput.focus();
+        voiceStatus.textContent = 'Message restored.';
       };
       reply.append(restore);
       if (!visible()) showToast('Check your log and open Coach to review the request.', true);
@@ -139,7 +138,6 @@ coachChat.addEventListener('submit', event => {
   if (sendCoach(message)) {
     cancelVoice();
     coachInput.value = '';
-    if (matchMedia('(pointer: coarse)').matches) coachInput.blur();
-    else coachInput.focus({preventScroll: true});
+    coachInput.blur();
   }
 });

@@ -1,0 +1,15 @@
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>
+// WebKit can still dispatch pinch gestures in a Home Screen window.
+// Leave ordinary taps, scrolling, selection and the on-screen keyboard alone.
+if (navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches) {
+  const preventPinch = event => {
+    if (event.cancelable && (!event.touches || event.touches.length > 1)) {
+      event.preventDefault();
+    }
+  };
+  for (const type of ['gesturestart', 'gesturechange', 'touchstart']) {
+    document.addEventListener(type, preventPinch, {capture: true, passive: false});
+  }
+}
+</script>

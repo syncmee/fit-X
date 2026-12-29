@@ -3,7 +3,7 @@
 <head>
 <style>html,body{background:#0A0A0A}</style>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{% include '_viewport.html' %}
 <title>fiT-X — Dashboard</title>
 <meta name="google-site-verification" content="YvyRv-trMgXgZ_1u2ymNwU7azKwdJRsldf5fVZw1heE" />
 <link rel="icon" href="/static/favicon.ico" sizes="48x48">
@@ -463,7 +463,6 @@
     outline: none;
     border-color: var(--green);
     background: rgba(0,0,0,0.6);
-    box-shadow: 0 0 0 3px rgba(74,222,128,0.1);
   }
 
 
@@ -1248,12 +1247,12 @@
       chatWindow.querySelector('[aria-label="Toggle Fullscreen"]').setAttribute('aria-pressed', 'false');
       (coachOpener?.isConnected && coachOpener !== document.body ? coachOpener : launcher).focus({preventScroll:true});
     } else {
-      coachOpener = document.activeElement;
+      coachOpener = document.activeElement.closest('button, a, [role="button"]');
       launcher.setAttribute('aria-expanded', 'true');
       launcher.style.display = 'none';
       chatWindow.classList.add('active');
       document.querySelectorAll('#toastStack .confirmation').forEach(toast => toast.remove());
-      (matchMedia('(pointer:fine)').matches ? document.getElementById('coachInput') : chatWindow).focus({preventScroll:true});
+      chatWindow.focus({preventScroll:true});
       requestAnimationFrame(scrollChatToBottom);
     }
   }
@@ -1561,7 +1560,7 @@
   // ============= Settings Modal Logic =============
   let settingsOpener;
   function openSettings() {
-    settingsOpener = document.activeElement;
+    settingsOpener = document.activeElement.closest('button, a, [role="button"]');
     document.getElementById('settingsModal').classList.add('active');
     document.querySelector('.settings-nav.active').focus({preventScroll:true});
   }

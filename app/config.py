@@ -31,7 +31,7 @@ class Config:
     # Cache busting: templates reference /static/...?v={{ STATIC_V }}. Render
     # exposes the deployed commit, so every deploy gets a fresh URL; the
     # fallback keeps local development stable between manual bumps.
-    STATIC_ASSET_VERSION = os.getenv("RENDER_GIT_COMMIT") or os.getenv("STATIC_ASSET_VERSION") or "14"
+    STATIC_ASSET_VERSION = os.getenv("RENDER_GIT_COMMIT") or os.getenv("STATIC_ASSET_VERSION") or "15"
     # Small HTML/JSON/text responses gzip at level 5; static files are already
     # pre-minified. Compressing 1 KB documents is wasted CPU.
     COMPRESS_MIMETYPES = [

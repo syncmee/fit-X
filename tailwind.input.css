@@ -27,11 +27,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .fitx-app :is(button, a, [role="button"]):active { translate: 0 2px; }
 }
-/* Keep pinch and native scrolling available at every scale. */
+/* Keep horizontal and vertical scrolling, without pinch or double-tap zoom. */
 html, body {
   max-width: 100%;
   overflow-x: clip;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
 }
 img, canvas, svg, video { max-width: 100%; }
 .fitx-app :is(input, textarea, select) { font-size: 16px; }

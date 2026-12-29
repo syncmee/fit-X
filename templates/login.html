@@ -3,7 +3,7 @@
 <head>
 <style>html,body{background:#0A0A0A}</style>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+{% include '_viewport.html' %}
 <title>fiT-X — Sign in</title>
 {% set seo_description = "Sign in to fiT-X to see today's adjusted calorie targets, your weekly trend and your next scheduled workout." %}
 {% set seo_title = "fiT-X — Sign in" %}
@@ -291,8 +291,7 @@
     byId('memberPrompt').textContent = signup ? 'Already a member?' : 'New to fiT?';
     switchMode.textContent = signup ? 'Sign in' : 'Create account';
     updateStatus();
-    const target = matchMedia('(pointer: fine)').matches ? (signup ? name : email) : byId('formTitle');
-    target.focus({preventScroll: true});
+    byId('formTitle').focus({preventScroll: true});
   });
 
   function invalid(field, message) {
@@ -300,7 +299,7 @@
     field.setAttribute('aria-errormessage', 'authFeedback');
     feedback.dataset.type = 'error';
     feedback.textContent = message;
-    field.focus();
+    field.scrollIntoView({block: 'nearest'});
   }
 
   // Flask returns rendered errors, including account lockouts. Read only the

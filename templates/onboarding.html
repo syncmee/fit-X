@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+{% include '_viewport.html' %}
 <title>fiT-X — Onboarding</title>
 <meta name="google-site-verification" content="YvyRv-trMgXgZ_1u2ymNwU7azKwdJRsldf5fVZw1heE" />
 <link rel="icon" href="/static/favicon.ico" sizes="48x48">
@@ -333,7 +333,7 @@
       error.textContent = choices[input.name] || input.labels[0].querySelector('.fit-label').textContent + ' — ' + input.validationMessage;
       input.setAttribute('aria-invalid', 'true');
       input.setAttribute('aria-describedby', 'aboutError');
-      input.focus();
+      input.scrollIntoView({block: 'nearest'});
       return false;
     }
     return true;
@@ -444,7 +444,7 @@
       return;
     }
     if (!fields.goal.value || !navigator.onLine) return;
-    if (!checkTarget()) { target.focus(); return; }
+    if (!checkTarget()) { target.scrollIntoView({block: 'nearest'}); return; }
     const error = byId('saveError');
     error.textContent = '';
     fields.tz_offset.value = new Date().getTimezoneOffset();
