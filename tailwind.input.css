@@ -7,16 +7,8 @@
   min-height: 44px;
   min-width: 44px;
 }
-@media (any-pointer: coarse) {
-  /* Include nested scroll surfaces while preserving one-finger scroll on both axes. */
-  /* If the browser magnifies a field, keep pinch-to-return available. */
-  html:not(.is-magnified):has(body.fitx-app),
-  html:not(.is-magnified) .fitx-app,
-  html:not(.is-magnified) .fitx-app * { touch-action: pan-x pan-y; }
-}
 .fitx-app :is(button, a, [role="button"]):active { opacity: .72; }
 .fitx-app :is(button:disabled, [aria-busy="true"]) { cursor: wait; opacity: .65; }
-.fitx-app :is(input, textarea, select) { font-size: 16px; }
 .fitx-app :focus-visible { outline: 2px solid #4ade80; outline-offset: 2px; }
 .fitx-app .text-gray-600, .fitx-app .text-gray-500 { color: #9ca3af; }
 .fitx-app input::placeholder, .fitx-app textarea::placeholder { color: #88909c; }
@@ -35,9 +27,17 @@
 @media (prefers-reduced-motion: no-preference) {
   .fitx-app :is(button, a, [role="button"]):active { translate: 0 2px; }
 }
-@media (pointer: coarse), (max-width: 767px) {
-  .fitx-app :is(input, textarea, select, [contenteditable="true"]) {
-    font-size: max(17px, 1rem) !important;
+/* Keep pinch and native scrolling available at every scale. */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+  touch-action: manipulation;
+}
+img, canvas, svg, video { max-width: 100%; }
+.fitx-app :is(input, textarea, select) { font-size: 16px; }
+@media (any-pointer: coarse), (max-width: 767px) {
+  input, textarea, select, [contenteditable="true"] {
+    font-size: max(16px, 1rem) !important;
     line-height: 1.3;
   }
 }

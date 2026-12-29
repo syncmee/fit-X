@@ -146,7 +146,7 @@
     </svg>
     <img src="{{ url_for('static', filename='branding/runner.png') }}" width="202" height="152" alt="">
   </div>
-  <h1 id="formTitle">{{ 'Create account' if signup else 'Welcome back' }}</h1>
+  <h1 id="formTitle" tabindex="-1">{{ 'Create account' if signup else 'Welcome back' }}</h1>
   <form id="authForm" method="post" action="{{ url_for('main.login') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" id="authAction" value="{{ 'signup' if signup else 'login' }}">
@@ -291,7 +291,8 @@
     byId('memberPrompt').textContent = signup ? 'Already a member?' : 'New to fiT?';
     switchMode.textContent = signup ? 'Sign in' : 'Create account';
     updateStatus();
-    (signup ? name : email).focus();
+    const target = matchMedia('(pointer: fine)').matches ? (signup ? name : email) : byId('formTitle');
+    target.focus({preventScroll: true});
   });
 
   function invalid(field, message) {

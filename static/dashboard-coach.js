@@ -38,7 +38,7 @@ function quickLog(kind) {
   quickInput.placeholder = spec.example;
   quickInput.value = quickDrafts.get(kind) || '';
   quickDialog.showModal();
-  quickInput.focus();
+  if (matchMedia('(pointer: fine)').matches) quickInput.focus({preventScroll: true});
 }
 quickDialog.addEventListener('close', () => quickDrafts.set(quickDialog.dataset.kind, quickInput.value));
 quickDialog.addEventListener('click', e => { if (e.target === quickDialog) quickDialog.close(); });

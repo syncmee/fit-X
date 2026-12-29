@@ -303,7 +303,7 @@
   #coachInput { padding-inline: .4rem; outline: none; }
   #coachForm > div:focus-within { border-color: var(--green); }
   .voice-control {
-    border-radius: 14px; color: #bafa96; background: #203a29; touch-action: none !important;
+    border-radius: 14px; color: #bafa96; background: #203a29;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   .voice-control svg { margin: auto; }
@@ -720,7 +720,7 @@
 <nav id="mobileDock" aria-label="Main navigation">
   {% for view,icon,label in [('dashboard','home','Home'),('nutrition','meal','Meals'),('coach','','Coach'),('workouts','training','Train'),('progress','stats','Stats')] %}
   {% if view == 'coach' %}
-    <button id="chatLauncher" aria-label="Open coach" aria-controls="chatWindow" aria-expanded="false" onclick="toggleChat(false)">
+    <button id="chatLauncher" aria-label="Open coach" aria-controls="chatWindow" aria-expanded="false" onclick="toggleChat()">
       {{ robot() }} <span>Coach</span>
     </button>
   {% else %}
@@ -735,7 +735,7 @@
   <form id="quickForm">
     <div class="between"><h2 id="quickTitle"></h2><button type="button" class="icon-action" onclick="this.closest('dialog').close()" aria-label="Close">{{ symbol('close') }}</button></div>
     <label for="quickInput" id="quickLabel" class="fit-label"></label>
-    <input id="quickInput" class="fit-field" required maxlength="300" autocomplete="off" autofocus>
+    <input id="quickInput" class="fit-field" required maxlength="300" autocomplete="off">
     <p class="subtle" id="quickHelp"></p>
     <p id="quickError" role="alert"></p>
     <button type="submit" class="fit-primary" id="quickSubmit">Save</button>
@@ -811,7 +811,7 @@
     <button aria-label="Close food log" onclick="closeMealModal()" class="absolute flex items-center justify-center top-2 right-2 text-gray-400 hover:text-white transition">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
-    <h2 id="mealTitle" class="text-xl font-bold mb-4 pr-8">What did you eat?</h2>
+    <h2 id="mealTitle" tabindex="-1" class="text-xl font-bold mb-4 pr-8">What did you eat?</h2>
     <label class="flex items-center justify-between gap-3 mb-4 text-sm">Meal
       <select id="mealTypeSelect" data-default-meal="{{ default_meal_type }}" class="input-field rounded-lg px-3 py-2">
         {% for value, label in meal_meta %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
@@ -1233,7 +1233,7 @@
   window.addEventListener('hashchange', openDeepLink);
 
   // ============= Chatbot Logic =============
-  function toggleChat(focusInput = true) {
+  function toggleChat() {
     const launcher = document.getElementById('chatLauncher');
     const chatWindow = document.getElementById('chatWindow');
     const isWindowActive = chatWindow.classList.contains('active');
@@ -1253,7 +1253,7 @@
       launcher.style.display = 'none';
       chatWindow.classList.add('active');
       document.querySelectorAll('#toastStack .confirmation').forEach(toast => toast.remove());
-      (focusInput || matchMedia('(pointer:fine)').matches ? document.getElementById('coachInput') : chatWindow).focus({preventScroll:true});
+      (matchMedia('(pointer:fine)').matches ? document.getElementById('coachInput') : chatWindow).focus({preventScroll:true});
       requestAnimationFrame(scrollChatToBottom);
     }
   }
