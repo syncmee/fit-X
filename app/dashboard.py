@@ -35,9 +35,9 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from .extensions import db, limiter
-from . import foods as foods_module
-from .meal_preview import (MAX_ITEMS, coach_food_list, confirmed_items, fill_missing, preview_items,
-                           saved_item, search_items, validate_items)
+from . import portions
+from .meal_preview import (MAX_ITEMS, NON_LOG, SLOT_QUESTION, _SLOT, coach_food_list, confirmed_items,
+                           fill_missing, preview_items, saved_item, search_items, validate_items)
 from .coach import ENVIRONMENT_ASK, CoachOutcome
 from .coach import providers as providers_module
 from . import cron as cron_module
@@ -147,30 +147,22 @@ def _record_provider_success(name: str) -> None:
     _AI_CIRCUIT_FAILURES.pop(name, None)
 
 
-def _log_fast_meal(user: User, fast_meal: dict, message_text: str, now: datetime) -> CoachOutcome:
-    """Persist a fast-path meal the matcher computed in code. Mirrors the
-    rules path: user + assistant chat rows, challenge sync, same reply shape."""
-    row = {key: fast_meal[key] for key in ("name", "calories", "protein", "carbs", "fats")}
-    reply = (
-        f"Logged {fast_meal['quantity']:g} x {fast_meal['name']} ({fast_meal['unit']}) — "
-        f"{fast_meal['calories']} kcal · {fast_meal['protein']}P/{fast_meal['carbs']}C/{fast_meal['fats']}F."
-    )
-    return _save_coach_meal(user, [row], message_text, now, reply)
-
-
-def _save_coach_meal(user, rows, message_text, now, reply):
+def _save_coach_meal(user, rows, message_text, now, reply, pending=None):
     local_now = to_user_clock(user, now)
-    slot = re.search(r"\b(breakfast|lunch|dinner|snack)s?\b", message_text, re.I)
-    meal_type = slot[1].lower() if slot else _default_meal_type(local_now)
     db.session.add(CoachMessage(role="user", content=message_text, user=user, created_at=local_now))
     if rows:
         for row in rows:
-            row.setdefault("meal_type", meal_type)
+            if row.get("meal_type") not in MEAL_TYPE_ORDER:
+                raise ValueError("Choose a meal before logging.")
             db.session.add(MealEntry(**row, logged_at=local_now, user=user))
         challenge_notes = update_challenges(user, {"kind": "meal", "at": local_now})
         if challenge_notes:
             reply += " " + " · ".join(challenge_notes) + "."
-    db.session.add(CoachMessage(role="assistant", content=reply, user=user, created_at=local_now, provider="fastpath"))
+    db.session.add(CoachMessage(
+        role="assistant", content=reply, user=user, created_at=local_now,
+        provider="meal_question" if pending else "fastpath",
+        raw_model_json=json.dumps(pending) if pending else None,
+    ))
     db.session.commit()
     return CoachOutcome(reply=reply, action="meal_logged" if rows else "clarification")
 
@@ -190,35 +182,28 @@ def process_coach_message(user: User, message_text: str, now: datetime | None = 
     # model would answer it conversationally and the setting would never save.
     if _looks_like_environment_answer(cleaned_message.lower()):
         return process_coach_message_rules(user, cleaned_message, now)
-    items = coach_food_list(message_text, to_user_clock(user, now))
+    items, question, pending = coach_food_list(user, message_text, to_user_clock(user, now))
+    if question:
+        return _save_coach_meal(user, [], cleaned_message, now, question, pending)
     if items:
         looked_up = [i for i, item in enumerate(items) if not item["calories"]]
         items = fill_missing(user, items)
         missing = [item["name"] for item in items if not item["calories"]]
         if missing:
-            # Only reachable when neither provider returned usable numbers.
-            reply = ("Nothing logged. Food lookup didn't respond for "
-                     + ", ".join(missing) + ". Send the same message again in a minute.")
+            reply = ("Nothing logged. I couldn't verify the portion and nutrition for "
+                     + ", ".join(missing) + ". Please give more detail or review the meal in Log meal.")
             return _save_coach_meal(user, [], cleaned_message, now, reply)
         for i in looked_up:
             items[i]["portion"] = ("~" + items[i]["portion"])[:40]
         rows = validate_items(items)
         total = sum(row["calories"] for row in rows)
-        reply = f"Logged {len(rows)} foods (~{total} kcal)."
+        reply = f"Logged {len(rows)} {'food' if len(rows) == 1 else 'foods'} (~{total} kcal)."
         if any("~" in item["portion"] for item in items):
             reply += " Estimated portions marked ~."
         for row, item in zip(rows, items):
-            if "meal_type" in item:
-                row["meal_type"] = item["meal_type"]
-                reply += f"\n{row['meal_type'].title()} · {row['name']}"
-            else:
-                reply += "\n" + row["name"]
+            row["meal_type"] = item["meal_type"]
+            reply += f"\n{row['meal_type'].title()} · {row['name']}"
         return _save_coach_meal(user, rows, cleaned_message, now, reply)
-    # Fast path: a simple "quantity + food" message with a confident
-    # catalogue match is logged in code — no LLM latency, no estimate drift.
-    fast_meal = foods_module.try_fast_meal(cleaned_message)
-    if fast_meal is not None:
-        return _log_fast_meal(user, fast_meal, cleaned_message, now)
     # One wall-clock budget for the whole Gemini -> Groq chain (providers.py
     # caps each per-request timeout by what is left of it).
     ai_deadline = monotonic() + providers_module.TOTAL_AI_DEADLINE_SECONDS
@@ -286,7 +271,20 @@ def process_coach_message_ai(
     started = monotonic()
     result = provider(user, message_text, now, deadline=deadline)
     latency_ms = int((monotonic() - started) * 1000)
-    applied, challenge_notes = _apply_ai_actions(user, result["actions"], now)
+    actions = result["actions"]
+    # Check the source message before applying any provider actions.
+    meals = [a for a in actions if isinstance(a, dict) and a.get("type") == "log_meal"]
+    if meals:
+        slots = {s.lower().rstrip("s") for s in _SLOT.findall(message_text)}
+        if NON_LOG.search(message_text) or portions.category(message_text) in {"packaged", "supplement"}:
+            return _save_coach_meal(user, [], message_text, now, "Nothing logged. Give the meal, food and portion.")
+        if not slots:
+            return _save_coach_meal(user, [], message_text, now, SLOT_QUESTION)
+        if len(slots) != 1 or not re.search(r"\d", message_text):
+            return _save_coach_meal(user, [], message_text, now, "Please specify the portion of each food.")
+        for meal in meals:
+            meal["meal_type"] = next(iter(slots))
+    applied, challenge_notes = _apply_ai_actions(user, actions, now)
     # Sanity-guarded actions were not logged; the guard question becomes part
     # of the reply so the user can confirm or correct the amount.
     confirmations = [a[len(_CONFIRM_PREFIX):] for a in applied if a.startswith(_CONFIRM_PREFIX)]

@@ -33,7 +33,7 @@ class FoodLimitsTestCase(AppContextTestCase):
     def _apply(self, actions):
         from app.coach.actions import apply_actions as _apply_ai_actions
 
-        return _apply_ai_actions(self._user(), actions, NOW)
+        return _apply_ai_actions(self._user(), [dict(meal_type="lunch", **a) for a in actions], NOW)
 
     # --- the regression the whole phase exists for -----------------------
 
@@ -137,7 +137,7 @@ class FoodLimitsTestCase(AppContextTestCase):
 
         providers_mod.gemini_generate = fake_provider
         self.app.config["GEMINI_API_KEY"] = "fake"
-        outcome = process_coach_message_ai(self._user(), "had 20 eggs", NOW)
+        outcome = process_coach_message_ai(self._user(), "had 20 eggs for breakfast", NOW)
         db.session.flush()
         self.assertIn("did not log 20 × eggs", outcome.reply)
         self.assertEqual(db.session.scalar(select(func.count(MealEntry.id))), 0)

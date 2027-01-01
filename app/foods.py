@@ -580,6 +580,13 @@ def _shares_food_word(tokens: list[str], entry_tokens: set[str]) -> bool:
         fuzz.ratio(word, other) >= 80 for word in words for other in entry_tokens)
 
 
+def exact_food(name: str) -> dict | None:
+    """Only a complete name or catalogue alias may identify a product."""
+    index = _index()
+    hit = index["exact"].get(_phrase(name))
+    return index["entries"][index["phrase_entry"][hit]] if hit is not None else None
+
+
 def resolve_food(name: str | None) -> dict | None:
     """Best catalogue match for a coach action's food name.
 
@@ -781,7 +788,7 @@ _GENERIC_COUNT_UNITS = {
 # Unit keys that are containers or measures, never "one of the food".
 _MEASURE_UNIT_KEYS = {
     "katori", "bowl", "cup", "glass", "plate", "tbsp", "tsp", "spoon", "scoop",
-    "box", "pack", "packet", "bottle", "can", "handful", "slice",
+    "box", "pack", "packet", "bottle", "can", "handful", "slice", "serving",
 }
 
 
@@ -793,13 +800,13 @@ def _own_piece_grams(food: dict, unit_grams: dict) -> float | None:
     """
     name = " ".join(str(food.get("name") or "").lower().split())
     for key, grams in unit_grams.items():
-        if key in _MEASURE_UNIT_KEYS or not isinstance(grams, (int, float)):
+        if key in _MEASURE_UNIT_KEYS or PACK_RE.search(key) or not isinstance(grams, (int, float)):
             continue
         if key and key in name:
             return float(grams)
     weights = {
         float(g) for k, g in unit_grams.items()
-        if k not in _MEASURE_UNIT_KEYS and isinstance(g, (int, float))
+        if k not in _MEASURE_UNIT_KEYS and not PACK_RE.search(k) and isinstance(g, (int, float))
     }
     return weights.pop() if len(weights) == 1 else None
 
@@ -817,6 +824,9 @@ def compute_meal_from_catalogue(food: dict | None, quantity: float, unit: str) -
     if not food or quantity is None or quantity <= 0:
         return None
     unit = " ".join((unit or "serving").lower().split()) or "serving"
+    # A package must go through the portion parser with its net weight.
+    if PACK_RE.search(unit):
+        return None
     if unit in _KG_WORDS:
         quantity *= 1000
         unit = "grams"
@@ -855,6 +865,10 @@ def compute_meal_from_catalogue(food: dict | None, quantity: float, unit: str) -
                 return None
             multiplier = quantity / per_serving
             basis = "mass"
+        elif unit in _GENERIC_COUNT_UNITS and not re.match(
+                r"^1\s+(?:small|medium|large|piece|egg|roti|slice|whole)\b",
+                (food.get("serving") or "").lower()):
+            return None
         elif _serving_grams(food.get("serving")) == 100.0:
             # Per-100 g rows are the bulk of the catalogue: treating a bare
             # count as "one catalogue serving" would log 100 g per egg/roti/
@@ -885,13 +899,17 @@ def compute_meal_from_catalogue(food: dict | None, quantity: float, unit: str) -
 # ("2 rotis" -> food "roti", unit None -> count).
 _UNIT_WORDS = {
     "katori", "glass", "glasses", "cup", "cups", "bowl", "bowls", "plate",
-    "plates", "piece", "pieces", "scoop", "scoops", "tbsp", "tablespoon",
+    "plates", "piece", "pieces", "pc", "pcs", "scoop", "scoops", "tbsp", "tablespoon",
     "tablespoons", "tsp", "teaspoon", "teaspoons", "g", "gram", "grams", "kg",
     "kgs", "ml", "l", "litre", "litres", "liter", "liters", "serving",
     "servings", "slice", "slices", "medium", "small", "large", "handful",
     "can", "bottle", "bar", "packet", "peg", "shot", "tin", "mug", "wedge",
 }
 
+PACK_RE = re.compile(r"\b(?:packets?|packs?|pkts?|pouches|pouch|sachets?|bags?|wrappers?)\b", re.I)
+PRICE_RE = re.compile(
+    r"(?:₹|\b(?:rs\.?|inr))\s*\d+(?:\.\d+)?"
+    r"|\b\d+(?:\.\d+)?(?:rs\.?|inr|\s+rupees?|\s+(?:rs\.?|inr)(?!\.?\s*\d))(?!\w)", re.I)
 _QUANTITY_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*([a-z]{1,12})?\b")
 
 _NUMBERS = {word: n for n, word in enumerate(
@@ -930,20 +948,30 @@ _FILLS_RE = re.compile(r"(?:kellogg(?: s)? )?chocos? ?fills?")
 _BALL_RE = re.compile(r"(?:veg )?manchurian balls?")
 
 
+def product_food(name):
+    """Use a label even on installs predating the Choco Fills alias."""
+    if _FILLS_RE.fullmatch(" ".join(_content_tokens(name))):
+        return dict(name="Choco Fills (Kellogg's)", serving="100 g", calories=432,
+                    protein_g=7, carbs_g=72, fats_g=14, unit_grams={})
+    if name.lower() == "whey":
+        return exact_food("Whey Protein")
+    return exact_food(name)
+
+
 def _special_portion(remainder, quantity, unit):
     name = " ".join(_content_tokens(remainder))
     if _FILLS_RE.fullmatch(name) and unit in {"g", "gram", "grams", "kg"}:
-        label, values = "Choco Fills (Kellogg's)", (432, 7, 72, 14)
+        food = product_food(name)
     elif _BALL_RE.fullmatch(name) and unit in (None, "piece", "pieces"):
-        label, values, unit = "Veg manchurian", (190, 3, 22, 10), "ball"
+        food = dict(name="Veg manchurian", serving="100 g", calories=190,
+                    protein_g=3, carbs_g=22, fats_g=10, unit_grams={"ball": 25})
+        unit = "ball"
     else:
         return None
-    food = dict(zip(("calories", "protein_g", "carbs_g", "fats_g"), values))
-    food.update(serving="100 g", unit_grams={"ball": 25})
     totals = compute_meal_from_catalogue(food, quantity, unit)
     if not totals or totals["calories"] > MEAL_ENTRY_CALORIE_CAP:
         return None
-    return {"name": label, "quantity": quantity, "unit": unit, "span": name,
+    return {"name": food["name"], "quantity": quantity, "unit": unit, "span": name,
             **{field: totals[field] for field in ("calories", "protein", "carbs", "fats")}}
 
 # Words that may surround the food mention in a simple log ("had 2 rotis",
@@ -968,12 +996,14 @@ def try_fast_meal(message_text: str) -> dict | None:
     the computed portion is out of sanity range.
     """
     text = message_text or ""
-    if not text.strip() or "?" in text:
+    if not text.strip() or "?" in text or PACK_RE.search(text) or PRICE_RE.search(text):
         return None
     lowered = normalize_quantities(text.lower())
     if re.search(r"[-−]\s*\d|\b(?:can i|can you|should|could|would|did|do|not|never)\b", lowered):
         return None
 
+    # Our Maggi row is prepared weight, never dry packet weight.
+    lowered = re.sub(r"\bcooked maggi\b", "maggi", lowered)
     quantity_match = _QUANTITY_RE.search(lowered)
     if not quantity_match:
         return None
@@ -1028,7 +1058,7 @@ def try_fast_meal(message_text: str) -> dict | None:
     # plain count on per-serving foods. Per-100 g foods without unit_grams
     # and without a unit word are ambiguous ("2 rice") — leave to the LLM.
     computed = None
-    if unit_word and unit_word in _MASS_UNIT_WORDS:
+    if unit_word and unit_word in _MASS_UNIT_WORDS | _COUNT_UNIT_WORDS:
         computed = compute_meal_from_catalogue(food, quantity, unit_word)
     else:
         # Try every plausible unit candidate and prefer a grounded basis:
@@ -1062,7 +1092,9 @@ def try_fast_meal(message_text: str) -> dict | None:
     return {
         "name": food["name"],
         "quantity": quantity,
-        "unit": unit_word or "serving",
+        "unit": unit_word or ("piece" if computed["basis"] == "unit_grams"
+                              or re.match(r"1 (?:large|medium|small|piece|egg)\b", food["serving"], re.I)
+                              else "serving"),
         "calories": computed["calories"],
         "protein": computed["protein"],
         "carbs": computed["carbs"],

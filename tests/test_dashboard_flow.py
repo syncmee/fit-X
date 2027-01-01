@@ -201,17 +201,17 @@ class DashboardFlowTest(AppContextTestCase):
                      seed_food_aliases_from_json, apply_default_unit_grams, seed_food_data_fixes):
             seed()
 
-        text = ("Two glass milk, fifty grams choco fills, two roti and four "
-                "manchurian balls and some chhole.")
+        text = ("Lunch: Two glass milk, fifty grams choco fills, two roti and four "
+                "manchurian balls and one katori chhole.")
         numeric = ("I had 2 glasses of milk, 50g Kellogg’s Chocos Fills, 2 rotis, "
-                   "4 manchurian balls & some chhole for lunch.")
+                   "4 manchurian balls & 1 katori chhole for lunch.")
         self.app.config.update(GEMINI_API_KEY="mock")
         with patch("app.coach.providers.gemini_generate") as provider:
             items = self.submit("/meals/preview", text=text).get_json()["items"]
             equivalent = self.submit("/meals/preview", text=numeric).get_json()["items"]
             self.assertEqual(MealEntry.query.count(), 0)
             self.assertEqual([i["portion"] for i in items],
-                             ["2 glasses", "50 grams", "2 servings", "4 balls (~100 g)", "~1 katori (150 g)"])
+                             ["2 glasses", "50 g", "2 pieces", "4 balls (~100 g)", "1 katori"])
             self.assertEqual([i["calories"] for i in items], [298, 216, 200, 190, 246])
             self.assertEqual([i["calories"] for i in equivalent], [i["calories"] for i in items])
             payload = dict(message=text, idempotency_key=generate_idempotency_key())
@@ -237,12 +237,28 @@ class DashboardFlowTest(AppContextTestCase):
         self.assertEqual(self.submit("/meals/confirm", **confirm).status_code, 409)
         self.assertEqual(MealEntry.query.filter_by(user_id=self.uid).count(), 10)
 
+    def test_price_packet_question_is_resumed_once_across_requests(self):
+        from app.admin import seed_starter_foods
+        seed_starter_foods()
+        initial = self.submit("/coach/message", message="2 10rs packet of chocofills and 100ml milk",
+                              idempotency_key=generate_idempotency_key()).get_json()
+        self.assertEqual(initial["action"], "clarification")
+        self.assertIn("₹10", initial["reply"])
+        self.assertIn("breakfast", initial["reply"])
+        self.assertEqual(MealEntry.query.count(), 0)
+        reply = dict(message="breakfast, 20g each", idempotency_key=generate_idempotency_key())
+        result = self.submit("/coach/message", **reply).get_json()
+        self.assertEqual(result["action"], "meal_logged")
+        self.assertIn("40 g (2 packets × 20 g)", result["reply"])
+        self.assertEqual(self.submit("/coach/message", **reply).status_code, 409)
+        self.assertEqual(MealEntry.query.filter_by(meal_type="breakfast").count(), 2)
+
     def test_coach_respects_separate_meals_and_portions(self):
         from app.admin import apply_default_unit_grams, seed_starter_foods
         seed_starter_foods()
         apply_default_unit_grams()
         examples = (
-            ("Breakfast: 2 eggs and a banana, lunch: 2 rotis and some chhole",
+            ("Breakfast: 2 eggs and a banana, lunch: 2 rotis and 150 g chhole",
              ["breakfast", "breakfast", "lunch", "lunch"]),
             ("Two eggs for breakfast, two rotis and 150 g chole for lunch",
              ["breakfast", "lunch", "lunch"]),
@@ -257,7 +273,7 @@ class DashboardFlowTest(AppContextTestCase):
                 self.assertEqual(result.get("action"), "meal_logged", result)
                 rows = MealEntry.query.order_by(MealEntry.id).all()[before:]
                 self.assertEqual([row.meal_type for row in rows], slots)
-                self.assertIn("2 servings", rows[0].name)
+                self.assertIn("2 pieces", rows[0].name)
                 for row in rows:
                     self.assertIn(f"{row.meal_type.title()} · {row.name}", result["reply"])
                 self.assertEqual(self.submit("/meals/preview", text=text).status_code, 400)
@@ -355,7 +371,7 @@ class DashboardFlowTest(AppContextTestCase):
         actions = [{"type": "log_meal", "name": "xyzabc latte", "quantity": 1, "unit": "cup",
                     "calories": 120, "protein": 4, "carbs": 18, "fats": 3}]
         with patch("app.meal_preview.providers.gemini_generate", return_value={"actions": actions}) as lookup:
-            result = self.submit("/coach/message", message="1 xyzabc latte, 2 eggs",
+            result = self.submit("/coach/message", message="breakfast: 1 cup xyzabc latte, 2 eggs",
                                  idempotency_key=generate_idempotency_key()).get_json()
         lookup.assert_called_once()
         self.assertEqual(result["action"], "meal_logged", result)
