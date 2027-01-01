@@ -306,6 +306,9 @@ if (window.visualViewport) {
   const editing = () => document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
   const adjust = () => {
     const style = document.body.style;
+    // Hide the dock while typing so iOS cannot drag it around with the keyboard.
+    const keyboardOpen = editing() && document.documentElement.clientHeight - viewport.height > 80;
+    document.body.classList.toggle('kb-open', keyboardOpen);
     // Never retain the keyboard's smaller viewport after blur or browser zoom.
     if (!editing() || Math.abs(viewport.scale - 1) > .01) {
       style.removeProperty('--viewport-top');
@@ -322,8 +325,14 @@ if (window.visualViewport) {
   const restore = () => {
     adjust();
     if (Math.abs(viewport.scale - 1) > .01) return;
-    const keyboardOpen = editing() && document.documentElement.clientHeight - viewport.height > 80;
-    if (!keyboardOpen && (window.scrollY || viewport.offsetTop)) window.scrollTo(0, 0);
+    if (document.body.classList.contains('kb-open')) return;
+    window.scrollTo(0, 0);
+    // iOS 26 can paint fixed elements at their old spot: rebuild the dock.
+    const dock = document.getElementById('mobileDock');
+    if (!dock) return;
+    dock.style.display = 'none';
+    void dock.offsetHeight;
+    dock.style.display = '';
   };
   const schedule = () => {
     cancelAnimationFrame(frame);
