@@ -109,7 +109,7 @@ class CoachTestCase(AppContextTestCase):
         self.addCleanup(setattr, providers_mod, "gemini_generate", original)
         providers_mod.gemini_generate = fake_provider
         self.app.config["GEMINI_API_KEY"] = "fake"
-        outcome = process_coach_message_ai(self._user(), "had 20 eggs", datetime.utcnow())
+        outcome = process_coach_message_ai(self._user(), "had 20 eggs for breakfast", datetime.utcnow())
         db.session.flush()
         self.assertIn("did not log 20 × eggs", outcome.reply)
         self.assertNotIn("Logged", outcome.reply)
@@ -137,6 +137,7 @@ class CoachTestCase(AppContextTestCase):
             # An unmatched food: the model's own estimate is used (matched
             # foods are computed from the catalogue — see test_food_limits).
             {"type": "log_meal", "name": "Chicken momos", "meal_type": "lunch", "calories": 430,
+             "quantity": 7, "unit": "pieces",
              "protein": 15, "carbs": 72, "fats": 8},
             {"type": "log_water", "amount_ml": 500},
             {"type": "complete_workout", "title": "Run", "duration_minutes": 30},
@@ -177,7 +178,7 @@ class CoachRouteJsonTestCase(AppContextTestCase):
         return self.client.post("/coach/message", data=data, headers=headers)
 
     def test_fetch_valid_message_returns_json_outcome(self):
-        resp = self._post("log 3 eggs", key="json-valid")
+        resp = self._post("log 3 eggs for breakfast", key="json-valid")
         self.assertEqual(resp.status_code, 200)
         body = resp.get_json()
         self.assertTrue(body["ok"])
@@ -185,7 +186,7 @@ class CoachRouteJsonTestCase(AppContextTestCase):
         self.assertEqual(body["action"], "meal_logged")
 
     def test_without_header_still_redirects(self):
-        resp = self._post("log 3 eggs", key="form-post", json_header=False)
+        resp = self._post("log 3 eggs for breakfast", key="form-post", json_header=False)
         self.assertEqual(resp.status_code, 302)
 
     def test_fetch_empty_message_returns_400_json(self):
@@ -198,16 +199,16 @@ class CoachRouteJsonTestCase(AppContextTestCase):
     def test_fetch_second_message_with_rotated_key_succeeds(self):
         # The chat no longer reloads, so the client rotates the idempotency
         # token per message — two back-to-back messages must both land.
-        first = self._post("log 1 egg", key="rotate-1")
+        first = self._post("log 1 egg for lunch", key="rotate-1")
         self.assertEqual(first.status_code, 200)
-        second = self._post("log 1 egg", key="rotate-2")
+        second = self._post("log 1 egg for lunch", key="rotate-2")
         self.assertEqual(second.status_code, 200)
         self.assertTrue(second.get_json()["ok"])
 
     def test_fetch_duplicate_idempotency_returns_409_json(self):
-        first = self._post("log 1 egg", key="dup-key")
+        first = self._post("log 1 egg for lunch", key="dup-key")
         self.assertEqual(first.status_code, 200)
-        dup = self._post("log 1 egg", key="dup-key")
+        dup = self._post("log 1 egg for lunch", key="dup-key")
         self.assertEqual(dup.status_code, 409)
         body = dup.get_json()
         self.assertFalse(body["ok"])

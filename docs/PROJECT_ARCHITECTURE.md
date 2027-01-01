@@ -46,6 +46,12 @@ The browser uses a session cookie. [CSRF validation](../app/security.py) checks 
 
 The server first checks for a training-environment reply or a confident catalogue match. Available AI providers share a deadline. Gemini is tried first, then Groq. The rules parser handles supported requests when provider calls are unavailable.
 
+[Meal parsing](../app/meal_preview.py) groups foods by meal and checks every portion before a Coach write. A pending question stores the original foods and missing field in the latest assistant message for that user. A short reply can complete it for 15 minutes within the same fiT-X day. Another request, cancellation or expiry ends that exchange. The meal editor provides its own slot and uses the same product conversion.
+
+[Portion checks](../app/portions.py) choose a method for each food. A packaged item takes precedence over a delivery source. The local catalogue provides estimates for home recipes and whole foods. Drinks need a measured volume, processed foods may need preparation details, and restaurant or takeaway items need a size. For measured items outside the catalogue, provider estimates must preserve the requested measure. Restaurant menus and delivery services have no live integration.
+
+Packaged foods and supplements use total grams. With a known size, multiply the count by grams per unit, then scale the label nutrients by grams eaten divided by label grams. An explicit total skips multiplication. A product's unit_grams can hold separate piece, serving, scoop and price-specific weights such as “packet ₹10”. Only populate a price key for a verified product and size. No default rupee-to-gram table ships with the app. A missing label can be supplied in chat as kcal, protein, carbohydrate and fat per 100 g. Cooked noodle values cannot price a dry packet.
+
 The provider response is internal. For example, a request to schedule a run can produce the following structure.
 
 ```json

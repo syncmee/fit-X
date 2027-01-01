@@ -420,14 +420,10 @@ def _parse_meal(message: str, now: datetime) -> dict | None:
 def _log_meal(user: User, message: str, now: datetime) -> CoachOutcome:
     local_now = to_user_clock(user, now)
     parsed = _parse_meal(message, local_now)
-    if parsed is None:
-        return CoachOutcome(
-            reply=(
-                "I saved that meal note in your Activity Feed. Add calories or macros "
-                "(for example '487 kcal 38p 68c 9f') and it will count toward your daily totals."
-            ),
-            action="meal_logged",
-        )
+    if not re.search(r"\b(?:breakfast|lunch|dinner|snacks?)\b", message, re.I):
+        return CoachOutcome(reply="Was this breakfast, lunch, dinner or a snack?", action="clarification")
+    if parsed is None or re.search(r"\?|\b(?:never|not|didn['’]?t|don['’]?t|plan|tomorrow)\b", message, re.I):
+        return CoachOutcome(reply="Nothing logged. What did you eat and how much?", action="clarification")
 
     db.session.add(MealEntry(logged_at=local_now, user=user, **parsed))
     db.session.flush()

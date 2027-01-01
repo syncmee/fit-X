@@ -26,7 +26,7 @@ from app.models import (
 )
 from app.timeutil import to_user_clock
 from app.validation import validate_environment
-from app import foods as foods_module
+from app import foods as foods_module, portions
 from app.challenges import update_challenges
 
 
@@ -123,6 +123,18 @@ def _meal_confirm_question(name: str, quantity: float, unit: str, kcal: int | No
 def apply_actions(user: User, actions: list, now: datetime) -> tuple[list[str], list[str]]:
     applied: list[str] = []
     challenge_notes: list[str] = []
+    # Preflight the entire batch so an incomplete meal cannot leave earlier
+    # foods behind. Packaged foods are resolved in the local gram parser only.
+    for action in actions:
+        if not isinstance(action, dict) or action.get("type") != "log_meal":
+            continue
+        name = str(action.get("name") or "").strip()
+        unit = str(action.get("unit") or "").strip()
+        if (not name or not unit or not 0 < _parse_quantity(action.get("quantity"), 0) <= 5000
+                or str(action.get("meal_type") or "").lower() not in MEAL_TYPE_ORDER):
+            return [CONFIRM_PREFIX + "Which meal, food and portion should I log?"], []
+        if foods_module.PACK_RE.search(unit) or portions.category(name) in {"packaged", "supplement"}:
+            return [CONFIRM_PREFIX + "Please give the product and total grams eaten."], []
     for action in actions[:6]:
         if not isinstance(action, dict):
             continue
@@ -147,8 +159,6 @@ def apply_actions(user: User, actions: list, now: datetime) -> tuple[list[str], 
         elif action_type == "log_meal":
             name = " ".join(str(action.get("name") or "Meal").split())[:60]
             meal_type = str(action.get("meal_type") or "").lower()
-            if meal_type not in MEAL_TYPE_ORDER:
-                meal_type = default_meal_type(to_user_clock(user, now))
             logged_at = to_user_clock(user, now)
             confirmed = bool(action.get("confirmed"))
             # The model describes the food; the app decides the numbers.

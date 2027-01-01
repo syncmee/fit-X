@@ -3,19 +3,20 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from time import monotonic
 
 from flask import current_app
 from sqlalchemy import select
 
-from . import foods
+from . import foods, portions
+from .portions import NeedDetail
 from .coach import providers
 from .coach.actions import _clamp_int
 from .coach.rules import _parse_meal
 from .extensions import db
-from .models import MealEntry
-from .timeutil import user_now
+from .models import CoachMessage, MealEntry
+from .timeutil import day_bounds, user_now
 
 MAX_ITEMS = 12
 NUTRIENTS = ("calories", "protein", "carbs", "fats")
@@ -63,28 +64,22 @@ def _local_item(text, now, *, preview=True):
                 **{field: parsed[field] for field in NUTRIENTS}}
 
     explicit = bool(re.search(r"\d", text))
-    assume_katori = bool(re.fullmatch(
-        r"(?:(?:i )?(?:ate|had|log|add) )?(?:some )?chole(?: for (?:breakfast|lunch|dinner|snack))?",
-        text, flags=re.I))
-    description = text if explicit else "1 " + text
-    fast = foods.try_fast_meal("150 g chole" if assume_katori else description)
+    if preview and not explicit and foods.exact_food(re.sub(r"^some ", "", text, flags=re.I)):
+        raise NeedDetail(f"How much of “{text}” did you have? Give a count, weight or volume.")
+    fast = foods.try_fast_meal(text)
     if fast:
         qty, unit = fast["quantity"], fast["unit"]
         if qty > 1:
-            unit = {"serving": "servings", "glass": "glasses", "ball": "balls"}.get(unit, unit)
+            unit = {"piece": "pieces", "serving": "servings", "glass": "glasses", "ball": "balls"}.get(unit, unit)
         portion = f"{qty:g} {unit}"
         if fast["unit"] == "ball":
             portion += f" (~{qty * 25:g} g)"
-        if assume_katori:
-            portion = "~1 katori (150 g)"
-        elif not explicit:
-            portion = "~" + portion
         return {"name": fast["name"][:60], "portion": portion,
                 **{field: fast[field] for field in NUTRIENTS}}
     if preview and not explicit:
         matches = foods.food_db_matches(text, limit=1)
         if matches and matches[0]["score"] >= 1000:
-            return _catalogue_item(matches[0])
+            raise NeedDetail(f"How much of “{text}” did you have? Give a count, weight or volume.")
     # Keep unrecognized items visible and require an explicit edit.
     return {"name": text[:60], "portion": "1 serving", **dict.fromkeys(NUTRIENTS, 0)}
 
@@ -102,9 +97,14 @@ def _ai_items(user, text, deadline):
                 name = " ".join(action["name"].split())[:60]
                 quantity = float(action.get("quantity", 1))
                 unit = " ".join((action.get("unit") or "serving").split())[:24]
-                if not name or not 0 < quantity <= 5000:
+                if not name or not 0 < quantity <= 5000 or foods.PACK_RE.search(unit):
                     return []
-                totals = foods.compute_meal_from_catalogue(foods.resolve_food(name), quantity, unit)
+                if portions.category(name) in {"packaged", "supplement"}:
+                    return []
+                # Generic matches lose the restaurant, preparation or extras.
+                totals = None
+                if portions.category(text) not in {"takeaway", "restaurant", "processed", "beverage"}:
+                    totals = foods.compute_meal_from_catalogue(foods.exact_food(name), quantity, unit)
                 if totals is None:
                     totals = {field: _clamp_int(action.get(field), 0, 10000 if field == "calories" else 1000)
                               for field in NUTRIENTS}
@@ -131,13 +131,25 @@ def fill_missing(user, items):
         return items
     deadline = monotonic() + providers.TOTAL_AI_DEADLINE_SECONDS
     items = list(items)
-    estimates = _ai_items(user, ", ".join(items[i]["name"] for i in missing), deadline)
+
+    def lookup_text(item):
+        # The provider also requires a slot. Preserve restaurant names, sizes
+        # and customisations even when the display name has a length limit.
+        if "source" in item:
+            return f"{item['source']} for {item['meal_type']}"
+        return item["name"]
+
+    estimates = _ai_items(user, ", ".join(lookup_text(items[i]) for i in missing), deadline)
     if len(estimates) != len(missing):
         estimates = []
         for i in missing:
-            found = _ai_items(user, items[i]["name"], deadline) if len(missing) > 1 else []
+            found = _ai_items(user, lookup_text(items[i]), deadline) if len(missing) > 1 else []
             estimates.append(found[0] if len(found) == 1 else None)
     for i, estimate in zip(missing, estimates):
+        if estimate and "source" in items[i]:
+            measure = portions.MEASURE.search(items[i]["source"])
+            if not measure or not portions.same_measure(measure[0], estimate["portion"]):
+                continue
         if estimate:
             # Keep the meal slot the user named.
             slot = {"meal_type": items[i]["meal_type"]} if "meal_type" in items[i] else {}
@@ -147,6 +159,11 @@ def fill_missing(user, items):
 
 def _food_parts(text):
     text = foods.normalize_quantities(text)
+    text = re.sub(r"\brs\.\s*(?=\d)", "₹", text, flags=re.I)
+    text = re.sub(r"^log meals?\s*:\s*", "", text, flags=re.I)
+    text = re.sub(r"\bwith\s+(?=\d)", ", ", text, flags=re.I)
+    # "2 packets, 20 g each" is one item. Leave ordinary food separators intact.
+    text = re.sub(r"[,;]\s*(?=\d+(?:\.\d+)?\s*(?:g|grams?|kg)\s+(?:each|total)\b)", " ", text, flags=re.I)
     parts = re.split(r"[,;+\n&]|\.(?=\s)|\b(?:and|aur|plus|then)\b", text, flags=re.I)
     return [part.strip().rstrip(".!") for part in parts if part.strip().rstrip(".!")]
 
@@ -188,43 +205,162 @@ def _meal_groups(parts):
         yield food, active
 
 
-def coach_food_list(text, now):
-    """Only take over clear lists of foods. Never log a subset of a list."""
-    if "?" in text or re.search(
-        r"\b(?:can i|can you|could|should|would|will|how|what|why|if|not|never|don['’]?t|didn['’]?t|"
-        r"did|do|plan|tomorrow|schedule|water|weight|weigh|workout|exercise|run|ran|km|minutes?|"
-        r"kcal|calories|protein|carbs|fats)\b", text, re.I
-    ):
-        return None
+def _draft(text):
     parts = _food_parts(text)
-    if not re.search(r"\d|\b(?:ate|had|log|add|track|drank|some)\b", " ".join(parts), re.I):
-        return None
-    slots = {s.lower().rstrip("s") for s in _SLOT.findall(text)}
-    if len(parts) < 2 and len(slots) < 2:
-        return None
-    if len(parts) > MAX_ITEMS:
+    if not 1 <= len(parts) <= MAX_ITEMS:
         raise ValueError("Describe between 1 and 12 foods at a time.")
-    if len(slots) > 1:
-        grouped = list(_meal_groups(parts))
-        if any(not slot for _, slot in grouped) or {slot for _, slot in grouped} != slots:
-            raise ValueError("Name each meal before its foods, for example breakfast: 2 eggs, lunch: 2 rotis.")
-        items = [dict(_local_item(part, now, preview=False), meal_type=slot)
-                 for part, slot in grouped]
-    else:
-        items = [_local_item(part, now, preview=False) for part in parts]
-    if not any(item["calories"] for item in items):
+    slots = {s.lower().rstrip("s") for s in _SLOT.findall(text)}
+    grouped = list(_meal_groups(parts))
+    if len(slots) > 1 and (any(not slot for _, slot in grouped) or {slot for _, slot in grouped} != slots):
+        raise NeedDetail("Name each meal before its foods, for example breakfast: 2 eggs, lunch: 2 rotis.")
+    return [dict(text=portions.clean_description(part), meal_type=slot or next(iter(slots), None))
+            for part, slot in grouped]
+
+
+def _resolve(part, now, *, preview=False):
+    text = part["text"]
+    kind = portions.category(text)
+    if kind in {"packaged", "supplement"}:
+        details = {key: part[key] for key in ("weight", "total", "label") if key in part}
+        return portions.product_item(text, **details)
+
+    measured = portions.MEASURE.search(text)
+    if kind in {"takeaway", "restaurant"} and not measured:
+        raise NeedDetail(f"Which restaurant, menu item, size and extras for “{text}”? "
+                         "Include the portion, e.g. 1 medium pizza.", "replace")
+    if kind == "processed" and re.search(r"\b(?:nuggets?|sausages?)\b", text, re.I) and not re.search(
+            r"\b(?:fried|airfried|grilled|baked|boiled|steamed|raw)\b", text, re.I):
+        raise NeedDetail(f"What product, portion and preparation for “{text}” (e.g. 100 g baked nuggets)?",
+                         "replace")
+    if kind == "beverage" and re.search(r"\b(?:coffee|shakes?|smoothie)\b", text, re.I) and not re.search(
+            r"\b(?:black|plain|unsweetened|sugar|sweetened|milk|syrup)\b", text, re.I):
+        raise NeedDetail(f"What size and ingredients for “{text}”, including milk and sweeteners?", "replace")
+    if kind == "beverage" and not measured:
+        raise NeedDetail(f"How much of “{text}” did you drink? Give the volume in ml, cups or glasses.")
+    if not preview and (not re.search(r"\d", foods._DISH_65_RE.sub("", text))
+                        or re.search(r"[-−]\s*\d|(?<![\d.])0(?![\d.])|\d\s*/\s*\d", text)):
+        raise NeedDetail(f"How much of “{text}” did you have? Give a count, weight or volume.")
+    item = _local_item(text, now, preview=preview)
+    if not preview and not item["calories"] and (not measured or portions.COUNT.search(text)):
+        raise NeedDetail(f"What was the portion of “{text}”? Give grams, ml or a measured serving.")
+    return item
+
+
+def _resume(user, text, now):
+    """Only a short answer to this user's latest question can complete a meal."""
+    last = db.session.scalar(select(CoachMessage).where(
+        CoachMessage.user_id == user.id, CoachMessage.role == "assistant",
+        CoachMessage.created_at >= max(day_bounds(now)[0], now - timedelta(minutes=15)),
+        CoachMessage.created_at <= now,
+    ).order_by(CoachMessage.id.desc()).limit(1))
+    if not last or last.provider != "meal_question":
         return None
-    return items
+    state = json.loads(last.raw_model_json)
+    draft, field = state["draft"], state["field"]
+    answer = foods.normalize_quantities(text.strip(" .!")).lower()
+    if answer in {"cancel", "discard", "never mind", "nevermind", "skip"}:
+        raise NeedDetail("Meal cancelled. Nothing logged.", "cancel")
+    slot = _SLOT.search(answer)
+    if slot and not draft[0]["meal_type"]:
+        for item in draft:
+            item["meal_type"] = slot[1].rstrip("s")
+        answer = re.sub(r"\b(?:for|at|and|it was)\b", "", _SLOT.sub("", answer)).strip(" ,:-")
+        if not answer:
+            return draft
+    if answer in {"yes", "ok", "yes log it", "yes, log it", "its right", "it's right",
+                  "don't know", "i don't know", "unknown", "not sure"}:
+        return draft
+    if field == "slot":
+        return None
+    part = draft[state["index"]]
+    amount = portions.MASS.search(answer)
+    if (field == "replace" and not NON_LOG.search(answer) and portions.MEASURE.search(answer)
+            and not portions.MEASURE.fullmatch(answer)
+            and not _SLOT.search(answer) and len(_food_parts(answer)) == 1):
+        part["text"] = answer
+    elif amount and re.fullmatch(r"(?:each|total|it was|they were)?\s*" + portions.MASS.pattern +
+                               r"(?:\s*(?:each|total|in total|per (?:packet|pack|piece|serving)|altogether))?", answer):
+        if field == "replace":
+            return draft
+        if field == "portion" and portions.category(part["text"]) not in {"packaged", "supplement"}:
+            part["text"] = f"{portions.grams(amount):g} g " + _without_amount(part["text"])
+        else:
+            part.update(weight=portions.grams(amount), total=field != "weight" or "total" in answer
+                        or "altogether" in answer)
+    elif field == "label" and (label := portions.LABEL.fullmatch(answer)):
+        part["label"] = list(map(float, label.groups()))
+    elif field == "unit" and (portions.COUNT.fullmatch(answer) or foods.PACK_RE.fullmatch(answer)):
+        part["text"] += " " + answer
+    elif field in {"count", "portion", "unit"} and re.fullmatch(
+            rf"{portions.NUMBER}(?:\s*(?:katoris?|cups?|bowls?|plates?|glasses|glass|ml|l|pieces?|servings?|"
+            r"scoops?|packets?|packs?|slices?))?", answer):
+        name = part["text"] if field == "count" else _without_amount(part["text"])
+        if field == "count" and re.search(r"[a-z]", answer):
+            name = portions.COUNT.sub("", foods.PACK_RE.sub("", name))
+        part["text"] = answer + " " + name
+    else:
+        return None  # A fresh request supersedes the draft.
+    return draft
+
+
+def _without_amount(text):
+    return re.sub(r"^(?:some\s+|\d+(?:\.\d+)?\s*)", "", text, flags=re.I)
+
+
+SLOT_QUESTION = "Was this breakfast, lunch, dinner or a snack?"
+NON_LOG = re.compile(
+    r"\?|\b(?:can i|can you|could|should|would|will|how|what|why|if|not|never|don['’]?t|didn['’]?t|"
+    r"did|do|plan|tomorrow|schedule|water|weigh|workout|exercise|run|ran|km|minutes?|challenge|progress|calories in)\b", re.I)
+
+
+def coach_food_list(user, text, now):
+    """Return (items, question, draft). Resolve the entire request before writing."""
+    try:
+        draft = _resume(user, text, now)
+    except NeedDetail as exc:
+        return None, str(exc), None
+    if draft is None:
+        if NON_LOG.search(text) or re.search(r"(?<!net )\bweight\b", text, re.I):
+            return None, None, None
+        product = portions.category(text) in {"packaged", "supplement"}
+        if not product and _parse_meal(text, now):
+            # The user supplied nutrition totals for the meal explicitly.
+            if not _SLOT.search(text):
+                return None, SLOT_QUESTION, {"draft": [{"text": text, "meal_type": None}], "field": "slot"}
+            return None, None, None
+        if not (product or _SLOT.search(text) or portions.COUNT.search(text) or re.search(r"\b(?:ate|had|drank|consumed|eating)\b", text, re.I)
+                or (re.search(r"\d|\b(?:log|add|track|some|a|an)\b", foods.normalize_quantities(text), re.I)
+                    and foods.food_db_matches(text, limit=1))
+                or foods.exact_food(text)):
+            return None, None, None
+        try:
+            draft = _draft(text)
+        except ValueError as exc:
+            return None, str(exc), None
+        if not draft:
+            return None, "What did you eat and how much?", None
+
+    items = []
+    missing_slot = not draft[0]["meal_type"]
+    for i, part in enumerate(draft):
+        try:
+            item = _resolve(part, now)
+        except NeedDetail as exc:
+            question = str(exc) + (" " + SLOT_QUESTION if missing_slot else "")
+            return None, question, {"draft": draft, "index": i, "field": exc.field}
+        if not item["calories"]:
+            item["source"] = part["text"]
+        items.append(dict(item, meal_type=part["meal_type"]))
+    if missing_slot:
+        return None, SLOT_QUESTION, {"draft": draft, "field": "slot"}
+    return items, None, None
 
 
 def preview_items(user, text):
     if len({s.lower().rstrip("s") for s in _SLOT.findall(text)}) > 1:
         raise ValueError("Log one meal at a time here, or send the whole list to Coach.")
-    parts = _food_parts(text)
-    if not 1 <= len(parts) <= MAX_ITEMS:
-        raise ValueError("Describe between 1 and 12 foods at a time.")
     now = user_now(user)
-    return fill_missing(user, [_local_item(part, now) for part in parts])
+    return fill_missing(user, [_resolve(part, now, preview=True) for part in _draft(text)])
 
 
 def confirmed_items(raw):
