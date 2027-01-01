@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from . import foods
+from . import foods, packet_lookup
 
 NUMBER = r"\d+(?:\.\d+)?"
 MASS = re.compile(rf"(?<![\d.])({NUMBER})\s*(kg|gms?|grams?|g)\b", re.I)
@@ -90,7 +90,7 @@ def _label(food, name, label):
     return food
 
 
-def product_item(text, *, weight=None, total=False, label=None):
+def product_item(text, *, weight=None, total=False, label=None, estimate=None):
     """Resolve one product. Explicit serving, piece and packet sizes never substitute for each other."""
     price = foods.PRICE_RE.search(text)
     desc = foods.PRICE_RE.sub(" ", text)
@@ -141,10 +141,26 @@ def product_item(text, *, weight=None, total=False, label=None):
     if not unit and count and not total:
         raise NeedDetail(f"Did you mean {count:g} packets, pieces or servings of {name}? "
                          "You can also give the total grams.", "unit")
-    if unit == "packet" and price and weight is None and food:
-        # Only a product-specific entry for this exact price qualifies.
-        rupees = re.search(NUMBER, price[0])[0]
-        weight = (food.get("unit_grams") or {}).get(f"packet ₹{rupees}")
+    inferred = None
+    if unit == "packet" and price:
+        rupees = re.search(NUMBER, price[0])[0].removesuffix(".00")
+        if re.fullmatch(r"lay['’]?s(?: (?:potato )?chips)?", name, re.I) and rupees in {"5", "10", "20"}:
+            raise NeedDetail("Which Lay’s flavour did you have? For example, Magic Masala or Classic Salted.",
+                             "flavour")
+        key = f"packet ₹{rupees}"
+        # Freeze the quoted value across turns, even if the listing refreshes.
+        # User-supplied grams (including corrections) always take precedence.
+        configured = (food.get("unit_grams") or {}).get(key) if food else None
+        if configured and estimate is None:
+            if weight is None:
+                weight = configured
+        else:
+            match = packet_lookup.lookup(name, rupees, refresh=weight is None and estimate is None)
+            if match:
+                listed_weight, food = match
+                if weight is None:
+                    weight = estimate or listed_weight
+                    inferred = {"grams": weight, "mrp": rupees}
     if weight is None and unit and food:
         sizes = food.get("unit_grams") or {}
         if unit == "piece":
@@ -178,5 +194,8 @@ def product_item(text, *, weight=None, total=False, label=None):
         if not total:
             detail += f" × {weight:g} g"
         portion = f"{portion} ({detail})"
+    if inferred:
+        portion = "~" + portion
     return {"name": food["name"][:60], "portion": portion[:40],
+            **({"packet_estimate": inferred} if inferred else {}),
             **{k: values[k] for k in ("calories", "protein", "carbs", "fats")}}

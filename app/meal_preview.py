@@ -221,7 +221,7 @@ def _resolve(part, now, *, preview=False):
     text = part["text"]
     kind = portions.category(text)
     if kind in {"packaged", "supplement"}:
-        details = {key: part[key] for key in ("weight", "total", "label") if key in part}
+        details = {key: part[key] for key in ("weight", "total", "label", "estimate") if key in part}
         return portions.product_item(text, **details)
 
     measured = portions.MEASURE.search(text)
@@ -271,10 +271,16 @@ def _resume(user, text, now):
                   "don't know", "i don't know", "unknown", "not sure"}:
         return draft
     if field == "slot":
-        return None
+        estimated = [i for i, item in enumerate(draft) if "estimate" in item]
+        if len(estimated) != 1 or not portions.MASS.search(answer):
+            return None
+        state["index"] = estimated[0]
+        field = "weight"
     part = draft[state["index"]]
     amount = portions.MASS.search(answer)
-    if (field == "replace" and not NON_LOG.search(answer) and portions.MEASURE.search(answer)
+    if field == "flavour" and re.fullmatch(r"(?:magic masala|masala|classic salted|salted|blue|yellow)", answer):
+        part["text"] = re.sub(r"lay['’]?s(?: (?:potato )?chips)?", "Lays " + answer, part["text"], flags=re.I)
+    elif (field == "replace" and not NON_LOG.search(answer) and portions.MEASURE.search(answer)
             and not portions.MEASURE.fullmatch(answer)
             and not _SLOT.search(answer) and len(_food_parts(answer)) == 1):
         part["text"] = answer
@@ -285,6 +291,7 @@ def _resume(user, text, now):
         if field == "portion" and portions.category(part["text"]) not in {"packaged", "supplement"}:
             part["text"] = f"{portions.grams(amount):g} g " + _without_amount(part["text"])
         else:
+            part.pop("estimate", None)
             part.update(weight=portions.grams(amount), total=field != "weight" or "total" in answer
                         or "altogether" in answer)
     elif field == "label" and (label := portions.LABEL.fullmatch(answer)):
@@ -348,11 +355,23 @@ def coach_food_list(user, text, now):
         except NeedDetail as exc:
             question = str(exc) + (" " + SLOT_QUESTION if missing_slot else "")
             return None, question, {"draft": draft, "index": i, "field": exc.field}
+        if estimate := item.pop("packet_estimate", None):
+            part["estimate"] = estimate["grams"]
+            item["mrp"] = estimate["mrp"]
         if not item["calories"]:
             item["source"] = part["text"]
         items.append(dict(item, meal_type=part["meal_type"]))
     if missing_slot:
-        return None, SLOT_QUESTION, {"draft": draft, "field": "slot"}
+        question = SLOT_QUESTION
+        if any("mrp" in item for item in items):
+            lines = []
+            for item in items:
+                price = f" (₹{item['mrp']})" if "mrp" in item else ""
+                lines.append(f"{item['name']}{price} · {item['portion']}" if item["calories"] else item["name"])
+            if all(item["calories"] for item in items):
+                lines.append(f"About {sum(item['calories'] for item in items)} kcal.")
+            question = "\n".join([*lines, SLOT_QUESTION])
+        return None, question, {"draft": draft, "field": "slot"}
     return items, None, None
 
 
