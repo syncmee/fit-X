@@ -214,3 +214,12 @@ form[aria-busy=true] button[type=submit]::before { content:""; display:inline-bl
   .view-container:not(.hidden), #quickLog[open] form { animation:show-panel .16s ease-out; }
   @keyframes show-panel { from { opacity:.6; translate:0 4px; } }
 }
+
+/* Installed iOS app: dvh can come up short by the status bar (notably after the
+   keyboard closes), while vh stays full height. Anchor to vh instead. */
+@supports (-webkit-touch-callout:none) {
+  @media (display-mode:standalone) and (orientation:portrait) and (max-width:767px) {
+    html, body.fitx-app { height:100vh; }
+    #mobileDock { bottom:auto; top:calc(100vh - 76px - env(safe-area-inset-bottom)); }
+  }
+}
