@@ -1,0 +1,48 @@
+[
+  {
+    "name": "Kellogg's Chocos Fills",
+    "aliases": ["chocofills", "chocosfills", "chocofill", "chocosfill", "multigrainchocosfills", "chocosfillsdoublechocolaty"],
+    "grams_by_mrp": {"10": 17},
+    "per_100g": {"calories": 430, "protein_g": 8, "carbs_g": 71.5, "fats_g": 14},
+    "listing": "Kelloggs Multigrain Chocos Fills Pouch",
+    "source": "https://sastasundar.com/order-otc/kelloggs-multigrain-chocos-fills-pouch-17-g-e8bknh"
+  },
+  {
+    "name": "Kellogg's Multigrain Chocos",
+    "aliases": ["chocos", "multigrainchocos"],
+    "grams_by_mrp": {"10": 21},
+    "per_100g": {"calories": 373, "protein_g": 9, "carbs_g": 81, "fats_g": 3},
+    "listing": "Kelloggs Multigrain Chocos Pouch",
+    "source": "https://sastasundar.com/order-otc/kelloggs-multigrain-chocos-pouch-21-g-cfkjlc"
+  },
+  {
+    "name": "Lay's India's Magic Masala",
+    "aliases": ["laysmagicmasala", "laysindiasmagicmasala", "laysmasala", "laysindiasmagicmasalapotatochips", "laysmagicmasalachips", "bluelays", "laysblue"],
+    "grams_by_mrp": {"5": 12, "10": 24, "20": 48},
+    "per_100g": {"calories": 539, "protein_g": 6.9, "carbs_g": 53.4, "fats_g": 33.1},
+    "source": "https://www.bigbasket.com/pd/102750/lays-potato-chips-indias-magic-masala-52-g-pouch/"
+  },
+  {
+    "name": "Parle-G Original",
+    "aliases": ["parleg", "parlegbiscuits", "parlegbiscuit", "parlegoriginal", "parlegglucobiscuits", "parlegoriginalglucobiscuits"],
+    "grams_by_mrp": {"5": 45, "10": 90},
+    "per_100g": {"calories": 454, "protein_g": 6.9, "carbs_g": 77.3, "fats_g": 13},
+    "source": "https://www.bigbasket.com/pd/40019272/parle-gluco-biscuits-parle-g-50-g-pouch/",
+    "price_source": "https://www.bigbasket.com/pd/102102/parle-gluco-biscuits-parle-g-800-g-pouch/"
+  },
+  {
+    "name": "Lay's Classic Salted",
+    "aliases": ["laysclassicsalted", "laysclassic", "layssalted", "laysclassicsaltedpotatochips", "laysclassicsaltedchips", "yellowlays", "laysyellow"],
+    "grams_by_mrp": {"5": 12, "10": 23, "20": 48},
+    "per_100g": {"calories": 553, "protein_g": 6.7, "carbs_g": 52.6, "fats_g": 35.1},
+    "source": "https://www.bigbasket.com/pd/102741/lays-potato-chips-simple-classic-salted-52-g-pouch/"
+  },
+  {
+    "name": "Maggi Masala Noodles (dry)",
+    "aliases": ["maggi", "maggimasala", "maggimasalanoodles", "magginoodles", "masalamaggi"],
+    "grams_by_mrp": {"15": 70, "30": 140, "60": 280},
+    "per_100g": {"calories": 384, "protein_g": 8.2, "carbs_g": 59.6, "fats_g": 12.5},
+    "source": "https://blinkit.com/prn/maggi-masala-2-minute-instant-noodles/prid/171258",
+    "price_source": "https://business.bigbasket.com/pd/266160/maggi-masala-instant-noodles-vegetarian-70-g-pouch/"
+  }
+]

@@ -43,7 +43,7 @@ A fiT-X day starts at **4:30 AM local time**, so a snack logged at 1 AM counts t
 
 Try “I weigh 80.7 kg today”, “I completed a 30 minute run” or “Schedule yoga tomorrow at 7 am for 45 minutes”.
 
-For meals, include breakfast, lunch, dinner or snack and the portion of each food. Try “Breakfast, 2 packets of Choco Fills, 20 g each and 100 ml milk”. Use the actual net weight on your packet. If you only know the price, Coach asks for the missing weight. Reply with grams per packet or the total you ate. You can also reply “cancel” to discard the meal.
+Try “2 ₹10 packets of Chocos Fills and 100 ml milk”. Coach looks up the product and price, shows the estimated grams and calories, and asks which meal to use. Reply “breakfast” or correct the estimate with “breakfast, 16 g each”. Include the meal in the first message to log in one step. For packs without a match, provide the grams per packet or the total eaten. Reply “cancel” to discard a pending meal.
 
 Simple matching foods can go straight to the local catalogue. For other requests the coach can use Gemini, then Groq, with a built-in rules fallback. You can keep typing or switch views while a reply is pending. Review the confirmation, especially for estimated portions and scheduled times.
 

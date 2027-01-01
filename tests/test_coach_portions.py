@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from app import foods, portions
+from app import foods, packet_lookup, portions
 from app.admin import apply_default_unit_grams, seed_starter_foods
 from app.coach.actions import apply_actions
 from app.dashboard import process_coach_message
@@ -40,26 +40,71 @@ class CoachPortionsTest(AppContextTestCase):
         self.assertIn(keyword, outcome.reply)
         self.assertEqual(MealEntry.query.count(), before)
 
-    def test_actual_mix_keeps_milk_and_waits_for_both_answers(self):
-        question = "2 10rs packet of chocofills and 100ml milk"
-        self.ask(question, "₹10 packet")
-        self.ask("yes", "grams")
-        self.ask("20g each", "breakfast")
+    def test_packet_lookup_only_asks_meal_and_keeps_milk(self):
+        for price in ("₹10", "₹ 10", "10rs", "Rs. 10", "10 rupees", "INR 10", "₹10.00"):
+            with self.subTest(price=price):
+                result = self.send(f"two {price} packets of chocofills and 100ml milk")
+                self.assertEqual(result.action, "clarification")
+                self.assertIn("~34 g (2 packets × 17 g)", result.reply)
+                self.assertIn("208 kcal", result.reply)
+                self.assertEqual(result.reply.count("?"), 1)
+                self.assertIn("breakfast", result.reply)
+                self.assertEqual(MealEntry.query.count(), 0)
+        self.ask("yes", "breakfast")
         outcome = self.send("breakfast")
         self.assertEqual(outcome.action, "meal_logged")
-        self.assertIn("40 g (2 packets × 20 g)", outcome.reply)
         cereal, milk = MealEntry.query.order_by(MealEntry.id).all()
-        self.assertEqual((cereal.calories, cereal.protein, cereal.carbs, cereal.fats), (173, 3, 29, 6))
+        self.assertEqual((cereal.calories, cereal.protein, cereal.carbs, cereal.fats), (146, 3, 24, 5))
         self.assertIn("100 ml", milk.name)
         self.assertEqual((milk.meal_type, cereal.meal_type), ("breakfast", "breakfast"))
         self.ai.assert_not_called()
 
-    def test_price_formats_and_combined_reply(self):
-        for price in ("₹5", "₹ 10", "10rs", "Rs. 20", "20 rupees", "INR 10"):
-            with self.subTest(price=price):
-                self.ask(f"two {price} packets of chocos fills", "grams")
-                self.assertIn("35 g (2 packets)", self.send("snack, 35g total").reply)
+    def test_explicit_weights_beat_product_estimates(self):
+        self.ask("2 10rs packets of chocofills and 100ml milk", "~34 g")
+        self.assertIn("32 g (2 packets × 16 g)", self.send("lunch, 16 g each").reply)
+        self.ask("2 10rs packets of chocofills", "~34 g")
+        self.assertIn("35 g (2 packets)", self.send("snack, 35g total").reply)
+        self.assertIn("40 g (2 packets × 20 g)", self.send("snack: 2 ₹10 packets chocofills 20 g each").reply)
         self.ai.assert_not_called()
+
+    def test_matched_mrp_and_product_are_both_required(self):
+        for text, grams in (("₹5 pack Parle-G", 45), ("₹10 pack of Chocos", 21),
+                            ("₹20 pack Lay’s Magic Masala", 48), ("₹15 packet maggi", 70),
+                            ("₹10 packet of Kellogg's Chocos Fills", 17)):
+            with self.subTest(text=text):
+                self.assertIn(f"~{grams} g", self.send("snack: 1 " + text).reply)
+        self.ask("lunch: 1 ₹10 packet of Lay's", "flavour")
+        self.assertIn("~23 g", self.send("classic salted").reply)
+        self.ask("snack: 1 ₹10 packet lays", "flavour")
+        self.assertIn("~24 g", self.send("magic masala").reply)
+        self.ask("snack: 1 ₹5 packet of chocofills", "grams")
+        self.ask("snack: 1 ₹10 packet of chocos fills caramel", "grams")
+        self.ask("snack: 1 ₹10 packet of unknown biscuits", "grams")
+        self.ask("snack: 2 pieces of chocofills", "piece")
+        self.ai.assert_not_called()
+
+    def test_refresh_does_not_change_a_quoted_weight(self):
+        self.app.testing = False
+        with patch.object(packet_lookup, "_cached_listing", side_effect=[("10", 16), ("10", 18), ("15", 18)]):
+            self.ask("2 ₹10 packets choco fills", "~32 g")
+            self.assertIn("~32 g", self.send("lunch").reply)
+            self.assertIn("~36 g", self.send("lunch: 2 ₹10 packets choco fills").reply)
+            self.ask("lunch: 2 ₹10 packets choco fills", "grams")
+
+    def test_listing_uses_selected_product_mrp_and_offline_fallback(self):
+        product = packet_lookup._PRODUCTS[0]
+        html = (f"<h1>{product['listing']} 17 g</h1><p>₹9.70</p>"
+                "<h4> MRP* <span>₹</span> 10.00 <span>3% Off</span></h4>")
+        self.assertEqual(packet_lookup._parse_listing(html, product["listing"]), ("10", 17))
+        self.assertIsNone(packet_lookup._parse_listing(html, "Another cereal"))
+        self.assertIsNone(packet_lookup._parse_listing(html.replace("MRP", "Sale"), product["listing"]))
+        self.app.testing = False
+        with patch.object(packet_lookup, "_CACHE", {}), patch.object(packet_lookup, "Thread") as thread:
+            for _ in range(2):
+                item, = preview_items(self.user, "2 ₹10 packets of choco fills")
+                self.assertEqual(item["calories"], 146)
+            thread.return_value.start.assert_called_once()
+            self.assertEqual(thread.call_args.kwargs["args"], (product,))
 
     def test_distinct_units_label_weights_and_no_generic_pack_default(self):
         for unit, grams in (("pieces", 10), ("servings", 50), ("₹5 packets", 24),
