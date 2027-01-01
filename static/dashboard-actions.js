@@ -317,25 +317,25 @@ if (window.visualViewport) {
     style.setProperty('--viewport-top', Math.max(0, Math.min(availablePan, viewport.offsetTop)) + 'px');
     style.setProperty('--viewport-height', viewport.height + 'px');
   };
+  // iOS can leave the page panned after the keyboard closes, even while the
+  // input keeps focus, which leaves the fixed dock sitting too high.
+  const restore = () => {
+    adjust();
+    if (Math.abs(viewport.scale - 1) > .01) return;
+    const keyboardOpen = editing() && document.documentElement.clientHeight - viewport.height > 80;
+    if (!keyboardOpen && (window.scrollY || viewport.offsetTop)) window.scrollTo(0, 0);
+  };
   const schedule = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(adjust);
+    clearTimeout(settle);
+    settle = setTimeout(restore, 400);
   };
   viewport.addEventListener('resize', schedule);
   viewport.addEventListener('scroll', schedule);
   window.addEventListener('pageshow', schedule);
   document.addEventListener('focusin', schedule);
-  document.addEventListener('focusout', () => {
-    schedule();
-    // Safari may finish panning the page after the last viewport event.
-    // Dashboard content scrolls inside main, independently of the page.
-    clearTimeout(settle);
-    settle = setTimeout(() => {
-      adjust();
-      if (Math.abs(viewport.scale - 1) < .01 && window.scrollY && !editing()) {
-        window.scrollTo(0, 0);
-      }
-    }, 400);
-  });
+  // Safari may finish panning after the last viewport event; schedule() rechecks.
+  document.addEventListener('focusout', schedule);
   schedule();
 }
