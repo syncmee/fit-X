@@ -89,8 +89,7 @@ def _local_item(text, now, *, preview=True):
     return {"name": text[:60], "portion": "1 serving", **dict.fromkeys(NUTRIENTS, 0)}
 
 
-def _ai_items(user, text):
-    deadline = monotonic() + providers.TOTAL_AI_DEADLINE_SECONDS
+def _ai_items(user, text, deadline):
     for key, generate in (("GEMINI_API_KEY", providers.gemini_generate), ("GROQ_API_KEY", providers.groq_generate)):
         if not current_app.config.get(key):
             continue
@@ -119,6 +118,31 @@ def _ai_items(user, text):
             # Provider or output errors must never prevent offline edits.
             continue
     return []
+
+
+def fill_missing(user, items):
+    """Ask Gemini, then Groq, for every food the catalogue could not price.
+
+    One batched lookup first; if its answer does not line up item for item,
+    retry each food on its own. Foods nobody can price keep zero calories.
+    """
+    missing = [i for i, item in enumerate(items) if not item["calories"]]
+    if not missing:
+        return items
+    deadline = monotonic() + providers.TOTAL_AI_DEADLINE_SECONDS
+    items = list(items)
+    estimates = _ai_items(user, ", ".join(items[i]["name"] for i in missing), deadline)
+    if len(estimates) != len(missing):
+        estimates = []
+        for i in missing:
+            found = _ai_items(user, items[i]["name"], deadline) if len(missing) > 1 else []
+            estimates.append(found[0] if len(found) == 1 else None)
+    for i, estimate in zip(missing, estimates):
+        if estimate:
+            # Keep the meal slot the user named.
+            slot = {"meal_type": items[i]["meal_type"]} if "meal_type" in items[i] else {}
+            items[i] = {**estimate, **slot}
+    return items
 
 
 def _food_parts(text):
@@ -200,14 +224,7 @@ def preview_items(user, text):
     if not 1 <= len(parts) <= MAX_ITEMS:
         raise ValueError("Describe between 1 and 12 foods at a time.")
     now = user_now(user)
-    items = [_local_item(part, now) for part in parts]
-    missing = [i for i, item in enumerate(items) if not item["calories"]]
-    if missing:
-        estimates = _ai_items(user, ", ".join(parts[i] for i in missing))
-        if len(estimates) == len(missing):
-            for i, estimate in zip(missing, estimates):
-                items[i] = estimate
-    return items
+    return fill_missing(user, [_local_item(part, now) for part in parts])
 
 
 def confirmed_items(raw):

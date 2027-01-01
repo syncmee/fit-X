@@ -36,7 +36,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .extensions import db, limiter
 from . import foods as foods_module
-from .meal_preview import (MAX_ITEMS, coach_food_list, confirmed_items, preview_items,
+from .meal_preview import (MAX_ITEMS, coach_food_list, confirmed_items, fill_missing, preview_items,
                            saved_item, search_items, validate_items)
 from .coach import ENVIRONMENT_ASK, CoachOutcome
 from .coach import providers as providers_module
@@ -192,11 +192,16 @@ def process_coach_message(user: User, message_text: str, now: datetime | None = 
         return process_coach_message_rules(user, cleaned_message, now)
     items = coach_food_list(message_text, to_user_clock(user, now))
     if items:
+        looked_up = [i for i, item in enumerate(items) if not item["calories"]]
+        items = fill_missing(user, items)
         missing = [item["name"] for item in items if not item["calories"]]
         if missing:
-            reply = ("Nothing logged. I couldn't verify the food or portion for "
-                     + ", ".join(missing) + ". Review the whole meal in Log meal.")
+            # Only reachable when neither provider returned usable numbers.
+            reply = ("Nothing logged. Food lookup didn't respond for "
+                     + ", ".join(missing) + ". Send the same message again in a minute.")
             return _save_coach_meal(user, [], cleaned_message, now, reply)
+        for i in looked_up:
+            items[i]["portion"] = ("~" + items[i]["portion"])[:40]
         rows = validate_items(items)
         total = sum(row["calories"] for row in rows)
         reply = f"Logged {len(rows)} foods (~{total} kcal)."

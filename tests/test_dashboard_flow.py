@@ -347,6 +347,32 @@ class DashboardFlowTest(AppContextTestCase):
         secondary.assert_called_once()
         self.assertEqual(MealEntry.query.count(), 0)
 
+    def test_coach_looks_up_foods_missing_from_catalogue(self):
+        from app.admin import apply_default_unit_grams, seed_starter_foods
+        seed_starter_foods()
+        apply_default_unit_grams()
+        self.app.config.update(GEMINI_API_KEY="dummy")
+        actions = [{"type": "log_meal", "name": "xyzabc latte", "quantity": 1, "unit": "cup",
+                    "calories": 120, "protein": 4, "carbs": 18, "fats": 3}]
+        with patch("app.meal_preview.providers.gemini_generate", return_value={"actions": actions}) as lookup:
+            result = self.submit("/coach/message", message="1 xyzabc latte, 2 eggs",
+                                 idempotency_key=generate_idempotency_key()).get_json()
+        lookup.assert_called_once()
+        self.assertEqual(result["action"], "meal_logged", result)
+        rows = MealEntry.query.order_by(MealEntry.id).all()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0].calories, 120)
+        self.assertIn("~1 cup", rows[0].name)
+
+    def test_serving_style_alone_does_not_match_a_food(self):
+        from app.admin import seed_indian_foods_from_csv, seed_starter_foods
+        from app.foods import resolve_food
+        seed_starter_foods()
+        seed_indian_foods_from_csv()
+        match = resolve_food("iced cappuccino")
+        self.assertNotEqual((match or {}).get("name"), "Iced tea")
+        self.assertEqual(resolve_food("iced tea")["name"], "Iced tea")
+
     def test_preview_ignores_non_meal_ai_actions(self):
         self.app.config.update(GEMINI_API_KEY="dummy")
         actions = [{"type": "log_weight", "weight": 90},

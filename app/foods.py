@@ -569,6 +569,17 @@ def food_search(query: str, limit: int = 8) -> list[dict]:
     return [index["entries"][idx] for idx in sorted(matches, key=matches.get)[:limit]]
 
 
+# Words describing how a food is served. Sharing only these does not make two
+# foods the same ("iced cappuccino" is not "Iced tea").
+_SERVING_STYLES = {"iced", "ice", "cold", "hot", "plain", "fresh", "homemade"}
+
+
+def _shares_food_word(tokens: list[str], entry_tokens: set[str]) -> bool:
+    words = [t for t in tokens if t not in _SERVING_STYLES]
+    return not words or any(
+        fuzz.ratio(word, other) >= 80 for word in words for other in entry_tokens)
+
+
 def resolve_food(name: str | None) -> dict | None:
     """Best catalogue match for a coach action's food name.
 
@@ -586,13 +597,16 @@ def resolve_food(name: str | None) -> dict | None:
     hit = index["exact"].get(phrase)
     if hit is not None:
         return index["entries"][index["phrase_entry"][hit]]
-    pairs = _window_scores(phrase, index)
+    tokens = _content_tokens(phrase)
+    pairs = [
+        pair for pair in _window_scores(phrase, index)
+        if _shares_food_word(tokens, index["entry_tokens"][index["phrase_entry"][pair[1]]])
+    ]
     if not pairs:
         return None
     # The numbers of the matched entry get logged, so a match that explains
     # only a small part of a long name is not good enough: "whole wheat steam
     # momos" must not resolve to "Milk, whole" because of the word "whole".
-    tokens = _content_tokens(phrase)
     span_len = len(pairs[0][2].split())
     if len(tokens) >= 3 and span_len * 2 < len(tokens):
         return None
