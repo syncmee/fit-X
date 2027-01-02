@@ -36,7 +36,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .extensions import db, limiter
 from . import portions
-from .meal_preview import (MAX_ITEMS, NON_LOG, SLOT_QUESTION, _SLOT, coach_food_list, confirmed_items,
+from .meal_preview import (MAX_ITEMS, NON_LOG, SLOT_QUESTION, _SLOT, can_estimate, coach_food_list, estimate_draft, confirmed_items,
                            fill_missing, preview_items, saved_item, search_items, validate_items)
 from .coach import ENVIRONMENT_ASK, CoachOutcome
 from .coach import providers as providers_module
@@ -194,6 +194,13 @@ def process_coach_message(user: User, message_text: str, now: datetime | None = 
         looked_up = [i for i, item in enumerate(items) if not item["calories"]]
         items = fill_missing(user, items)
         missing = [item["name"] for item in items if not item["calories"]]
+        if missing and can_estimate():
+            try:
+                items = estimate_draft([{"text": item.get("source", item["name"]),
+                                         "meal_type": item["meal_type"]} for item in items])
+            except ValueError as exc:
+                return _save_coach_meal(user, [], cleaned_message, now, f"Nothing logged. {exc}")
+            looked_up, missing = [], []
         if missing:
             reply = ("Nothing logged. I couldn't verify the portion and nutrition for "
                      + ", ".join(missing) + ". Please give more detail or review the meal in Log meal.")

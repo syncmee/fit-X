@@ -138,7 +138,8 @@ def log_food(text, request_id):
     left = _totals(user, now)["left"]["calories"]
     db.session.commit()
     calories = sum(row["calories"] for row in rows)
-    foods = ", ".join(row["name"] for row in rows)
+    # Speak food names only; portions stay on the dashboard.
+    foods = ", ".join(row["name"].split(" · ")[0] for row in rows)
     return {"items": rows, "calories": calories, "calories_left": left,
             "spoken_reply": f"Logged {foods}, about {calories} calories. {left} left."}, 200
 

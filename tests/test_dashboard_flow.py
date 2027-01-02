@@ -360,8 +360,8 @@ class DashboardFlowTest(AppContextTestCase):
             response = self.submit("/meals/preview", text="xyzabc")
         items = response.get_json()["items"]
         self.assertEqual((items[0]["name"], items[0]["calories"]), ("xyzabc", 0))
-        primary.assert_called_once()
-        secondary.assert_called_once()
+        self.assertEqual(primary.call_count, 2)  # exact lookup, then portion estimate
+        self.assertEqual(secondary.call_count, 2)
         self.assertEqual(MealEntry.query.count(), 0)
 
     def test_coach_looks_up_foods_missing_from_catalogue(self):

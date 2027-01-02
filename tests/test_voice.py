@@ -158,7 +158,8 @@ class VoiceTest(AppContextTestCase):
              patch("app.coach.prompt.build_system_prompt") as profile:
             post.return_value.status_code = 500
             self.assertEqual(self.log("100 g zorbo").status_code, 422)
-            self.assertEqual(post.call_count, 2)
+            # Exact lookup, then the portion estimate, on each provider.
+            self.assertEqual(post.call_count, 4)
             history.assert_not_called()
             profile.assert_not_called()
             self.assertEqual(MealEntry.query.count(), 0)

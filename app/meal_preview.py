@@ -157,6 +157,59 @@ def fill_missing(user, items):
     return items
 
 
+ESTIMATE_FAILED = "I couldn't work that out just now. Please say it again in a minute."
+
+
+# Negative and zero amounts are mistakes, not vague portions.
+_BAD_AMOUNT = re.compile(r"(?<![\w.])[-−]\s*\d|(?<![\d.])0(?![\d.])")
+
+
+def can_estimate():
+    return any(current_app.config.get(key) for key in ("GEMINI_API_KEY", "GROQ_API_KEY"))
+
+
+def _estimate(text):
+    """Ask Gemini, then Groq, to itemise a meal, assuming typical portions."""
+    deadline = monotonic() + providers.TOTAL_AI_DEADLINE_SECONDS
+    for key, generate in (("GEMINI_API_KEY", providers.gemini_generate), ("GROQ_API_KEY", providers.groq_generate)):
+        if not current_app.config.get(key):
+            continue
+        try:
+            items = []
+            for action in generate(providers.ESTIMATE, text, datetime.utcnow(), deadline=deadline)["actions"]:
+                if action.get("type") != "log_meal":
+                    continue
+                name = " ".join(action["name"].split())[:60]
+                quantity = float(action.get("quantity", 1))
+                unit = " ".join((action.get("unit") or "serving").split())[:24]
+                totals = {field: _clamp_int(action.get(field), 0, 10000 if field == "calories" else 1000)
+                          for field in NUTRIENTS}
+                if not name or not 0 < quantity <= 5000 or not 0 < totals["calories"] <= foods.MEAL_ENTRY_CALORIE_CAP:
+                    raise ValueError("Unusable estimate.")
+                items.append({"name": name, "portion": f"~{quantity:g} {unit}"[:40], **totals})
+            if 0 < len(items) <= MAX_ITEMS:
+                return items
+        except Exception:
+            current_app.logger.warning("Meal estimate failed.", exc_info=True)
+    return []
+
+
+def estimate_draft(draft):
+    """Estimate a whole draft, one lookup per meal so each keeps its slot."""
+    meals = {}
+    if any(_BAD_AMOUNT.search(part["text"]) for part in draft):
+        raise ValueError("That amount doesn't look right. Please say the meal again.")
+    for part in draft:
+        meals.setdefault(part["meal_type"], []).append(part["text"])
+    items = []
+    for slot, texts in meals.items():
+        found = _estimate(", ".join(texts))
+        if not found:
+            raise ValueError(ESTIMATE_FAILED)
+        items.extend(dict(item, meal_type=slot) for item in found)
+    return items
+
+
 def _food_parts(text):
     text = foods.normalize_quantities(text)
     text = re.sub(r"\brs\.\s*(?=\d)", "₹", text, flags=re.I)
@@ -327,14 +380,30 @@ def voice_food_rows(text, now):
         text, re.I,
     ):
         raise ValueError("Only new food entries are supported.")
-    items = []
-    for part in _draft(text):
+    draft = _draft(text)
+    for part in draft:
         if not any(ch.isalpha() for ch in part["text"]):
             raise ValueError("Include the food name and portion.")
         if _parse_meal(part["text"], now) and portions.category(part["text"]) not in {"packaged", "supplement"}:
             raise ValueError("Give a food and portion instead of nutrition totals.")
+        part["meal_type"] = part["meal_type"] or default_meal_type(now)
+    try:
+        resolved = _exact_items(draft, now)
+    except ValueError:
+        if not can_estimate():
+            raise
+        resolved = estimate_draft(draft)
+    rows = validate_items(resolved)
+    for row, item in zip(rows, resolved):
+        row["meal_type"] = item["meal_type"]
+    return rows
+
+
+def _exact_items(draft, now):
+    items = []
+    for part in draft:
         item = _resolve(part, now)
-        item["meal_type"] = part["meal_type"] or default_meal_type(now)
+        item["meal_type"] = part["meal_type"]
         if not item["calories"]:
             item["source"] = part["text"]
         items.append(item)
@@ -344,10 +413,7 @@ def voice_food_rows(text, now):
             raise ValueError(f"Could not verify {item['name']}. Check the food and portion.")
         if "source" in original:
             item["portion"] = "~" + item["portion"]
-    rows = validate_items(resolved)
-    for row, item in zip(rows, resolved):
-        row["meal_type"] = item["meal_type"]
-    return rows
+    return resolved
 
 
 def coach_food_list(user, text, now):
@@ -383,6 +449,13 @@ def coach_food_list(user, text, now):
         try:
             item = _resolve(part, now)
         except NeedDetail as exc:
+            if can_estimate():
+                if missing_slot:
+                    return None, SLOT_QUESTION, {"draft": draft, "field": "slot"}
+                try:
+                    return estimate_draft(draft), None, None
+                except ValueError as failed:
+                    return None, f"Nothing logged. {failed}", None
             question = str(exc) + (" " + SLOT_QUESTION if missing_slot else "")
             return None, question, {"draft": draft, "index": i, "field": exc.field}
         if estimate := item.pop("packet_estimate", None):
@@ -409,7 +482,25 @@ def preview_items(user, text):
     if len({s.lower().rstrip("s") for s in _SLOT.findall(text)}) > 1:
         raise ValueError("Log one meal at a time here, or send the whole list to Coach.")
     now = user_now(user)
-    return fill_missing(user, [_resolve(part, now, preview=True) for part in _draft(text)])
+    draft = _draft(text)
+    items = None
+    try:
+        items = fill_missing(user, [_resolve(part, now, preview=True) for part in draft])
+    except NeedDetail:
+        if not can_estimate():
+            raise
+    if items and (all(item["calories"] for item in items) or not can_estimate()):
+        return items
+    try:
+        items = estimate_draft(draft)
+    except ValueError:
+        if items:
+            return items  # Keep unmatched foods editable.
+        raise
+    for item in items:
+        if not item["meal_type"]:
+            del item["meal_type"]
+    return items
 
 
 def confirmed_items(raw):

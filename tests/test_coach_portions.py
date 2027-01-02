@@ -29,6 +29,11 @@ class CoachPortionsTest(AppContextTestCase):
                 quantity=2, unit="pieces", meal_type="snack", calories=240)]})
         self.ai = provider.start()
         self.addCleanup(provider.stop)
+        # These cover the questions asked when no AI can estimate a portion.
+        for target in ("app.meal_preview.can_estimate", "app.dashboard.can_estimate"):
+            offline = patch(target, return_value=False)
+            offline.start()
+            self.addCleanup(offline.stop)
 
     def send(self, text):
         return process_coach_message(self.user, text, self.now)
