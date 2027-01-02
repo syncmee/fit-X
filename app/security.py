@@ -21,6 +21,8 @@ def generate_idempotency_key() -> str:
 def validate_csrf_request() -> None:
     if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
         return
+    if request.endpoint in {"voice.food", "voice.mcp"}:
+        return  # Bearer-only routes. Settings still requires a session and CSRF.
 
     session_token = session.get("_csrf_token")
     request_token = request.form.get("csrf_token") or request.headers.get("X-CSRFToken")

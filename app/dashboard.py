@@ -67,6 +67,7 @@ from .models import (
     User,
     UserBadge,
     UserChallenge,
+    VoiceKey,
     WaterLog,
     WeightLog,
 )
@@ -84,6 +85,10 @@ from .timeutil import (
 )
 
 dashboard_bp = Blueprint("dashboard", __name__)
+
+# The signed shortcut contains absolute URLs. Local demo keys cannot be used with it.
+SIRI_ORIGIN = "https://fitness-app-b0wl.onrender.com"
+SIRI_FILE = "shortcuts/Fit-X.shortcut"
 
 
 @dashboard_bp.before_request
@@ -701,11 +706,26 @@ def _build_challenges_view(user: User, local_now: datetime) -> dict:
     return {"available": available, "joined": joined, "finished": finished, "badges": badges}
 
 
+def nutrition_targets(user):
+    """Shared by the dashboard and the voice API, including incomplete profiles."""
+    target = DEFAULT_CALORIE_TARGET.copy()
+    if None not in (user.weight, user.height, user.age, user.gender, user.activity_level, user.goal):
+        target = estimate_calorie_target(
+            gender=user.gender, age=user.age, height_cm=user.height, weight_kg=user.weight,
+            activity_level=user.activity_level, goal=user.goal, pace=user.pace or 2,
+        )
+    macros = {"protein": user.macro_protein_override, "carbs": user.macro_carbs_override,
+              "fats": user.macro_fats_override}
+    if None in macros.values():
+        macros = _build_macro_targets(user.weight, target["target"], user.goal)
+    return target, macros
+
+
 def _build_dashboard_context() -> dict:
     # Every stored datetime is the user's wall clock; `now` is the same clock.
     # Never pass datetime.now() into the time helpers — they expect UTC.
     now = user_now(current_user)
-    calorie_target = DEFAULT_CALORIE_TARGET.copy()
+    calorie_target, macro_targets = nutrition_targets(current_user)
     bmi_summary = DEFAULT_BMI_SUMMARY.copy()
     goal_progress = 0
 
@@ -730,16 +750,6 @@ def _build_dashboard_context() -> dict:
         and current_user.activity_level is not None
         and current_user.goal is not None
     ):
-        calorie_target = estimate_calorie_target(
-            gender=current_user.gender,
-            age=current_user.age,
-            height_cm=current_user.height,
-            weight_kg=current_user.weight,
-            activity_level=current_user.activity_level,
-            goal=current_user.goal,
-            pace=current_user.pace or 2,
-        )
-
         if current_user.start_weight is not None and current_user.target_weight is not None:
             goal_progress = _calculate_goal_progress(
                 start_weight=current_user.start_weight,
@@ -762,18 +772,6 @@ def _build_dashboard_context() -> dict:
 
     intake_pct = min(100, round(today_totals["calories"] / target_kcal * 100)) if target_kcal else 0
     intake_remaining = max(0, target_kcal - today_totals["calories"])
-
-    macro_targets = _build_macro_targets(current_user.weight, target_kcal, current_user.goal)
-    if (
-        current_user.macro_protein_override is not None
-        and current_user.macro_carbs_override is not None
-        and current_user.macro_fats_override is not None
-    ):
-        macro_targets = {
-            "protein": current_user.macro_protein_override,
-            "carbs": current_user.macro_carbs_override,
-            "fats": current_user.macro_fats_override,
-        }
 
     week_net_labels, week_net_values = _build_week_net(current_user, now, target_kcal)
 
@@ -838,6 +836,9 @@ def _build_dashboard_context() -> dict:
     return {
         "today_action": today_action,
         "default_meal_type": _default_meal_type(now),
+        "has_voice_key": db.session.get(VoiceKey, current_user.id) is not None,
+        "siri_origin": SIRI_ORIGIN,
+        "siri_download": url_for("static", filename=SIRI_FILE, v=current_app.config["STATIC_ASSET_VERSION"]),
         "user": current_user,
         "user_initials": _user_initials(current_user.name),
         "user_picture": (
@@ -951,11 +952,13 @@ def _claim_idempotency_key(user: User, form_key: str | None) -> str:
     if not key or len(key) > 64:
         return "missing"
     try:
-        with db.session.begin_nested():
-            db.session.add(IdempotencyKey(user_id=user.id, key=key))
-            db.session.flush()
+        # SQLite can commit a standalone SAVEPOINT before the meal is saved.
+        # All callers claim first and end the request on a duplicate.
+        db.session.add(IdempotencyKey(user_id=user.id, key=key))
+        db.session.flush()
         return "claimed"
     except IntegrityError:
+        db.session.rollback()
         return "duplicate"
 
 

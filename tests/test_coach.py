@@ -77,6 +77,8 @@ class CoachTestCase(AppContextTestCase):
 
         self.app.config["GEMINI_API_KEY"] = "fake"
         self.app.config["GROQ_API_KEY"] = "fake"
+        self.addCleanup(setattr, providers_mod, "gemini_generate", providers_mod.gemini_generate)
+        self.addCleanup(setattr, providers_mod, "groq_generate", providers_mod.groq_generate)
         providers_mod.gemini_generate = self._boom
         providers_mod.groq_generate = self._boom
 

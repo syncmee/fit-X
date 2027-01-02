@@ -43,12 +43,14 @@ from .models import (
     Exercise,
     Food,
     GoogleIdentity,
+    IdempotencyKey,
     MealEntry,
     PushSubscription,
     ScheduledWorkout,
     User,
     UserBadge,
     UserChallenge,
+    VoiceKey,
     WaterLog,
     WeightLog,
 )
@@ -168,6 +170,8 @@ _STATUS_ACTIONS = {"suspend": "suspended", "ban": "banned", "reactivate": "activ
 # in delete_user before the user row goes. challenge_day_log has no user_id
 # (it hangs off user_challenge), so it goes first, by subquery.
 _USER_DEPENDENT_TABLES = (
+    VoiceKey,
+    IdempotencyKey,
     WeightLog,
     MealEntry,
     WaterLog,

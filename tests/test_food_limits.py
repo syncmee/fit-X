@@ -135,6 +135,7 @@ class FoodLimitsTestCase(AppContextTestCase):
                  "calories": 1560, "protein": 0, "carbs": 0, "fats": 0},
             ], "usage": {}}
 
+        self.addCleanup(setattr, providers_mod, "gemini_generate", providers_mod.gemini_generate)
         providers_mod.gemini_generate = fake_provider
         self.app.config["GEMINI_API_KEY"] = "fake"
         outcome = process_coach_message_ai(self._user(), "had 20 eggs for breakfast", NOW)

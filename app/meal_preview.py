@@ -12,7 +12,7 @@ from sqlalchemy import select
 from . import foods, portions
 from .portions import NeedDetail
 from .coach import providers
-from .coach.actions import _clamp_int
+from .coach.actions import _clamp_int, default_meal_type
 from .coach.rules import _parse_meal
 from .extensions import db
 from .models import CoachMessage, MealEntry
@@ -318,6 +318,36 @@ SLOT_QUESTION = "Was this breakfast, lunch, dinner or a snack?"
 NON_LOG = re.compile(
     r"\?|\b(?:can i|can you|could|should|would|will|how|what|why|if|not|never|don['’]?t|didn['’]?t|"
     r"did|do|plan|tomorrow|schedule|water|weigh|workout|exercise|run|ran|km|minutes?|challenge|progress|calories in)\b", re.I)
+
+
+def voice_food_rows(text, now):
+    """Resolve a standalone meal without reading or resuming a Coach draft."""
+    if NON_LOG.search(text) or re.search(
+        r"\b(?:delete|remove|edit|update|undo|replace|cancel|weighed|workouts?|burned|steps?|slept|(?<!net )weight)\b",
+        text, re.I,
+    ):
+        raise ValueError("Only new food entries are supported.")
+    items = []
+    for part in _draft(text):
+        if not any(ch.isalpha() for ch in part["text"]):
+            raise ValueError("Include the food name and portion.")
+        if _parse_meal(part["text"], now) and portions.category(part["text"]) not in {"packaged", "supplement"}:
+            raise ValueError("Give a food and portion instead of nutrition totals.")
+        item = _resolve(part, now)
+        item["meal_type"] = part["meal_type"] or default_meal_type(now)
+        if not item["calories"]:
+            item["source"] = part["text"]
+        items.append(item)
+    resolved = fill_missing(None, items)
+    for original, item in zip(items, resolved):
+        if not item["calories"]:
+            raise ValueError(f"Could not verify {item['name']}. Check the food and portion.")
+        if "source" in original:
+            item["portion"] = "~" + item["portion"]
+    rows = validate_items(resolved)
+    for row, item in zip(rows, resolved):
+        row["meal_type"] = item["meal_type"]
+    return rows
 
 
 def coach_food_list(user, text, now):

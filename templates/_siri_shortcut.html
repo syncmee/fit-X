@@ -1,0 +1,29 @@
+<div id="siriShortcut" class="mt-4">
+  <ul aria-label="Fit-X shortcut actions">
+    <li class="siri-option flex items-center gap-3 py-3">
+      <svg aria-hidden="true" class="shrink-0 text-green" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 3v5a4 4 0 0 0 8 0V3M7 3v18M20 3c-4 2-5 6-5 11h5M20 3v18"/>
+      </svg>
+      <span>
+        <strong class="block text-sm font-semibold">Log Food</strong>
+        <span class="block text-xs text-gray-400">Tell Siri what you ate and hear the calories.</span>
+      </span>
+    </li>
+    <li class="siri-option flex items-center gap-3 py-3">
+      <svg aria-hidden="true" class="shrink-0 text-green" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22a8 8 0 0 0 8-8c0-4-2-7-5-9 0 3-1 4-2 5C14 6 11 3 8 2c1 5-4 7-4 12a8 8 0 0 0 8 8Z"/><path d="M9 19c0-2 2-3 3-5 1 2 3 3 3 5"/>
+      </svg>
+      <span>
+        <strong class="block text-sm font-semibold">Calories Left</strong>
+        <span class="block text-xs text-gray-400">Hear today’s intake and remaining calories.</span>
+      </span>
+    </li>
+  </ul>
+  {% if request.host_url.rstrip('/') == config.SITE_URL == siri_origin %}
+    <p class="text-xs text-gray-400 mb-4">Open the file on your iPhone and paste your key once. Say “Hey Siri, Fit-X” to choose either action.</p>
+  {% else %}
+    <p class="text-xs text-gray-400 mb-4">This shortcut connects to {{ siri_origin }}. Use a key from that site. Local keys won’t work.</p>
+  {% endif %}
+  <a class="grad-bg text-black text-sm font-semibold flex items-center justify-center rounded-lg px-4 py-3"
+     download="Fit-X.shortcut" href="{{ siri_download }}">Add to Siri</a>
+</div>

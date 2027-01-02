@@ -166,6 +166,12 @@ class WaterLog(db.Model):
         return f"<WaterLog {self.amount_ml}ml {self.logged_at}>"
 
 
+class VoiceKey(db.Model):
+    __tablename__ = "voice_key"
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), primary_key=True)
+    digest = db.Column(db.String(64), nullable=False, unique=True)
+
+
 class IdempotencyKey(db.Model):
     """One accepted mutation token per user; prevents double taps/retries."""
 

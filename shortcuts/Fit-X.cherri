@@ -1,0 +1,21 @@
+#include 'actions/calendar'
+#include 'actions/web'
+#include 'actions/text'
+#define name Fit-X
+#define glyph utensils
+#define color green
+#question apiKey "Paste your Fit-X key from Settings → Siri & MCP. Keep this shortcut private." ""
+
+const key = text(apiKey)
+menu "What would you like to do?" {
+    item "Log Food":
+        const food = prompt("What did you eat?")
+        const now = currentDate()
+        const stamp = formatDate(now, "Custom", "yyyyMMddHHmmssSSS")
+        @response = jsonRequest("https://fitness-app-b0wl.onrender.com/api/v1/food", "POST", {"text": "{food}"}, {"Authorization": "Bearer {key}", "Idempotency-Key": "siri-{stamp}"})
+    item "Calories Left":
+        @response = downloadURL("https://fitness-app-b0wl.onrender.com/api/v1/today", {"Authorization": "Bearer {key}"})
+}
+const result = getDictionary(@response)
+const reply = getValue(result, "spoken_reply")
+speak(reply)

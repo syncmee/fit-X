@@ -318,6 +318,7 @@
   #mealModal { padding: 10px; }
   .settings-scroll { min-width: 0; min-height: 0; overflow-wrap: anywhere; padding-bottom: max(20px,env(safe-area-inset-bottom)); }
   #settingsModal .modal-content { background: #111412; }
+  .siri-option { border-top: 1px solid rgba(255,255,255,.08); }
   @media (max-width:1023px) {
     .coach-shortcuts { display: flex; overflow-x: auto; flex: none; gap: 6px; padding: 4px 10px; }
     .coach-shortcuts button { flex: 1 0 auto; white-space: nowrap; padding-inline: 8px; background: #1f2c22; color: #c9f1d1; border-radius: 15px; font-size: 14px; }
@@ -501,7 +502,7 @@
   {% if id == 'voiceMeal' %}<span data-voice-label>Hold to speak</span>{% endif %}
 </button>
 {%- endmacro %}
-<body class="fitx-app bg-bg text-white antialiased h-[100dvh] flex flex-col">
+<body class="fitx-app bg-bg text-white antialiased h-[100dvh] flex flex-col" data-account="{{ current_user.id }}">
 {% include "_launch.html" %}
 <script type="application/json" id="chart-data">{{ {"today_totals": today_totals, "week_net_labels": week_net_labels, "week_net_values": week_net_values, "week_minutes": week_activity.minutes, "week_minute_labels": week_activity.labels, "weight_values": weight_values, "weight_labels": weight_labels, "weight_dates": weight_dates, "fit_today": fit_today, "goal_weight": goal_weight, "weeks_history_labels": weeks_history_labels, "weeks_history_minutes": weeks_history_minutes} | tojson }}</script>
 <!-- Flash toasts -->
@@ -1091,8 +1092,26 @@
       </div>
       <div id="tab-integrations" class="settings-content hidden">
         <h2 class="text-2xl font-bold tracking-tighter-2 mb-1">Integrations</h2>
-        <p class="text-sm text-gray-400 mb-8">Email and nudges are live. Device-sync platforms below are placeholders for now.</p>
+        <p class="text-sm text-gray-400 mb-8">Manage food logging, reminders and connected devices.</p>
         <div class="space-y-4">
+          <section class="glass rounded-xl p-4 border border-white/5" aria-labelledby="voiceTitle">
+            <div class="flex items-center justify-between gap-4 mb-1">
+              <h3 id="voiceTitle" class="text-sm font-semibold">Siri &amp; MCP</h3>
+              <span id="voiceKeyStatus" role="status" class="text-xs text-gray-400">{{ 'Key active' if has_voice_key else 'No key' }}</span>
+            </div>
+            <p class="text-sm text-gray-400 mb-4">Siri and MCP share one private key. Anyone with it can add food and read today’s totals.</p>
+            <div id="voiceSecret" hidden>
+              <label for="voiceKey" class="text-sm font-medium">Save this key now. It’s shown only once.</label>
+              <input id="voiceKey" class="w-full rounded-lg bg-white/5 p-2 text-sm" readonly autocomplete="off" spellcheck="false" onclick="this.select()">
+              <button type="button" class="text-sm font-semibold py-2" onclick="copyVoiceKey()">Copy key</button>
+              <button type="button" class="text-sm text-gray-400 px-4 py-2" onclick="hideVoiceKey()">Hide</button>
+            </div>
+            <div class="flex items-center gap-4">
+              <button id="voiceGenerate" type="button" class="text-sm font-semibold rounded-lg px-4 py-2 bg-white/10 hover:bg-white/5" onclick="changeVoiceKey('generate')">{{ 'Replace key' if has_voice_key else 'Generate key' }}</button>
+              <button id="voiceRevoke" type="button" class="text-sm text-red-400 py-2" onclick="changeVoiceKey('revoke')" {% if not has_voice_key %}hidden{% endif %}>Revoke key</button>
+            </div>
+            {% include '_siri_shortcut.html' %}
+          </section>
           <div class="glass rounded-xl p-4 flex items-center justify-between border border-white/5">
             <div class="flex items-center gap-4">
               <div class="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center">
@@ -1274,6 +1293,53 @@
     headers: { 'X-CSRFToken': '{{ csrf_token() }}', 'Content-Type': 'application/json' },
     body: JSON.stringify({ offset: new Date().getTimezoneOffset() })
   }).catch(() => {});
+
+  function hideVoiceKey() {
+    document.getElementById('voiceKey').value = '';
+    document.getElementById('voiceSecret').hidden = true;
+  }
+  window.addEventListener('pagehide', hideVoiceKey);
+  async function copyVoiceKey() {
+    const input = document.getElementById('voiceKey');
+    try {
+      await navigator.clipboard.writeText(input.value);
+      showToast('Key copied.');
+    } catch {
+      input.focus();
+      input.select();
+      showToast('Copy the selected key manually.');
+    }
+  }
+  async function changeVoiceKey(action) {
+    const generate = document.getElementById('voiceGenerate');
+    const revoke = document.getElementById('voiceRevoke');
+    if (!revoke.hidden && !confirm('This disconnects every shortcut and MCP client using your current key. Continue?')) return;
+    generate.disabled = revoke.disabled = true;
+    hideVoiceKey();
+    try {
+      const response = await fetch('{{ url_for("dashboard.settings_voice_key") }}', {
+        method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token() }}'},
+        body: new URLSearchParams({action}), redirect: 'error'
+      });
+      if (!response.ok) throw new Error();
+      const {key} = await response.json();
+      document.getElementById('voiceKeyStatus').textContent = key ? 'Key active' : 'No key';
+      generate.textContent = key ? 'Replace key' : 'Generate key';
+      revoke.hidden = !key;
+      if (key && document.getElementById('settingsModal').classList.contains('active') &&
+          !document.getElementById('tab-integrations').classList.contains('hidden')) {
+        document.getElementById('voiceSecret').hidden = false;
+        const input = document.getElementById('voiceKey');
+        input.value = key;
+        input.focus();
+        input.select();
+      }
+    } catch {
+      showToast('Could not confirm the key change. Reload Settings and check its status.', true);
+    } finally {
+      generate.disabled = revoke.disabled = false;
+    }
+  }
 
   function toggleEmailReminders(el) {
     return saveReminder(el, '{{ url_for("dashboard.settings_reminders") }}');
@@ -1508,13 +1574,17 @@
     'dashboard-weight-header', 'activity-header', 'calorie-header', 'coach-actions', 'coach-environment'
   ];
   let refreshSequence = 0;
-  async function refreshDashboardData() {
+  async function refreshDashboardData({onResume = false} = {}) {
     const sequence = ++refreshSequence;
     try {
       const response = await fetch('{{ url_for("dashboard.dashboard") }}', {cache: 'no-store'});
+      if (sequence !== refreshSequence) return;
+      if (onResume && response.redirected) return location.reload();
       if (!response.ok || response.redirected) throw new Error('Dashboard unavailable');
       const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
       if (sequence !== refreshSequence) return;
+      // Another tab may have signed into a different account while this one was hidden.
+      if (doc.body.dataset.account !== document.body.dataset.account) return location.reload();
       const data = doc.getElementById('chart-data');
       const updated = JSON.parse(data.textContent);
       for (const id of REFRESH_SECTION_IDS) {
@@ -1554,10 +1624,25 @@
       chartData = updated;
       initCharts();
     } catch (error) {
-      if (sequence === refreshSequence) showToast('Saved. Refresh to see the latest data.', true);
+      if (!onResume && sequence === refreshSequence) showToast('Saved. Refresh to see the latest data.', true);
     }
   }
 
+  // A restored page can receive both pageshow and visibilitychange. Refresh once per return.
+  let resumePending = document.hidden;
+  function refreshOnResume() {
+    if (!resumePending || document.visibilityState !== 'visible') return;
+    resumePending = false;
+    refreshDashboardData({onResume: true});
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) resumePending = true;
+    else refreshOnResume();
+  });
+  window.addEventListener('pagehide', () => { resumePending = true; });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) refreshOnResume();
+  });
 
   // ============= Settings Modal Logic =============
   let settingsOpener;
@@ -1567,6 +1652,7 @@
     document.querySelector('.settings-nav.active').focus({preventScroll:true});
   }
   function closeSettings() {
+    hideVoiceKey();
     if (document.getElementById('settingsModal').classList.contains('active')) {
       document.getElementById('settingsModal').classList.remove('active');
       settingsOpener?.focus({preventScroll:true});
@@ -1576,6 +1662,7 @@
     if (e.target === this) closeSettings();
   });
   function switchSettingsTab(tabName) {
+    hideVoiceKey();
     document.querySelectorAll('.settings-content').forEach(el => el.classList.add('hidden'));
     document.querySelectorAll('.settings-nav').forEach(el => el.removeAttribute('aria-current'));
     document.querySelector('.settings-nav.active').classList.remove('active');

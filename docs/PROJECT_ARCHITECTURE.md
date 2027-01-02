@@ -27,11 +27,17 @@ Admin navigation fetches server-rendered HTML and replaces the navigation and ma
 
 The browser uses a session cookie. [CSRF validation](../app/security.py) checks the `csrf_token` form field or `X-CSRFToken` header on writes. Enhanced forms use `X-Requested-With: fetch`. Response formats vary by route.
 
+[Siri and MCP](voice-mcp.md) use a separate [bearer-only blueprint](../app/voice.py). Key management stays in the signed-in dashboard with CSRF protection. Both clients share the same daily targets, meal validation and per-user duplicate checks. Neither client can run general Coach actions.
+
 | Method | Route | Result |
 | --- | --- | --- |
 | GET, POST | `/login`, `/onboarding` | Render or submit a form. Successful enhanced submissions return `ok` and `destination`. |
 | GET | `/auth/google`, `/auth/google/callback`, `/logout` | OAuth and session redirects |
 | GET | `/dashboard` | Redirect to sign-in or onboarding if needed, otherwise render the app |
+| POST | `/settings/voice-key` | Generate, replace or revoke the signed-in user's key |
+| POST | `/api/v1/food` | Add a whole meal once using an `Idempotency-Key` header |
+| GET | `/api/v1/today` | Return calories and macros eaten and remaining |
+| POST | `/mcp` | Discover and call `log_food` and `get_today` |
 | POST | `/coach/message` | Accept `message` and return `ok`, `reply` and `action` to enhanced clients |
 | GET | `/meals/search` | Query the catalogue or retrieve previous meals |
 | POST | `/meals/preview`, `/meals/confirm` | Preview a description, then validate and save the reviewed items |

@@ -16,6 +16,7 @@ from .models import CoachMessage, MealEntry, ScheduledWorkout, User, WaterLog, W
 from .routes import main_bp
 from .security import generate_csrf_token, generate_idempotency_key, validate_csrf_request
 from .seo import JSONLD_GRAPH, SITE_URL
+from .voice import voice_bp
 
 
 def add_security_headers(response):
@@ -91,6 +92,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(challenges_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(voice_bp)
     register_cli_commands(app)
 
     # create_all is idempotent; guarantees MealEntry/WaterLog exist in prod,

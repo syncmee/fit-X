@@ -47,6 +47,10 @@ Try “2 ₹10 packets of Chocos Fills and 100 ml milk”. Coach looks up the pr
 
 Simple matching foods can go straight to the local catalogue. For other requests the coach can use Gemini, then Groq, with a built-in rules fallback. You can keep typing or switch views while a reply is pending. Review the confirmation, especially for estimated portions and scheduled times.
 
+### Siri and MCP
+
+Use **Settings → Apps → Siri & MCP** (Integrations on desktop) to create a personal key. [Set up the Fit-X shortcut](docs/voice-mcp.md) once, then say “Hey Siri, Fit-X” and choose **Log Food** or **Calories Left**. The same key works with Codex and Claude Code.
+
 ### Installed app
 
 Open fiT-X in Safari on iPhone and choose **Share → Add to Home Screen**. On Android, use the browser’s install option. The installed app opens the dashboard and redirects to sign-in or setup if needed.
